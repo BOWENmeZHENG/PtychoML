@@ -47,9 +47,9 @@ stages:
       nfiles: 183
     - path: src/ptychoml/cdtools_ext
       hash: md5
-      md5: 9ebfaabf1095edd37e7b7e8ce8eaf444.dir
-      size: 8873
-      nfiles: 6
+      md5: 1d2e2f21112b290294c88bb2c60eb811.dir
+      size: 3348
+      nfiles: 3
     - path: src/ptychoml/recon/batch.py
       hash: md5
       md5: e1b9dd5bc453799b9af7194677b2ac6f
@@ -92,9 +92,9 @@ stages:
       size: 2897
     - path: src/ptychoml/train
       hash: md5
-      md5: 22fb02eaa5a803c8484d8fec2ffa168d.dir
-      size: 46427
-      nfiles: 6
+      md5: 69e32f4298ae987b9bbb959f09562629.dir
+      size: 18373
+      nfiles: 3
     params:
       params.yaml:
         train:
