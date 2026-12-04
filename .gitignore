@@ -228,6 +228,7 @@ __marimo__/
 # Data files
 *.h5
 *.png
+!docs/images/*.png
 
 # MLflow tracking store and artifacts
 mlflow.db

@@ -25,6 +25,16 @@ The paper trains and evaluates on private experimental data from a synchrotron b
 | ML-augmented reconstruction | Applies the U-Net once inside the solver loop (`MLAugmentedPtycho`, currently identical to the standard model) | In progress |
 | Evaluation | Compares convergence with and without ML, using Poisson negative log-likelihood and iterations to convergence | Planned |
 
+## The idea
+
+![Ptychographic reconstruction with a U-Net fast-forward step: (a) overall workflow, (b) what the network learns, (c) one solver iteration](docs/images/framework.png)
+
+*Figure 1 of the [paper](https://doi.org/10.1107/S2052252526010419) (CC BY 4.0). The images show experimental data used in the paper, not output of this repo.*
+
+- **(a) Workflow:** the physics-based solver warms up, the network updates the object, and the solver resumes to produce the final amplitude *A* and phase *φ*.
+- **(b) What the network learns:** to map the object at an early iteration (*i* = 5) to a much later one (*i* = 100).
+- **(c) Inside the loop:** each iteration compares predicted and measured diffraction amplitudes and updates the probe *P* and object *O*. The network acts on the object only once, at iteration *i*<sub>ML</sub>.
+
 ## Setup
 
 Requires Python ≥ 3.12 and [uv](https://docs.astral.sh/uv/).
