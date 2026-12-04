@@ -1,0 +1,35 @@
+schema: '2.0'
+stages:
+  process_raw:
+    cmd: python -m ptychoml.data.prepare --save-dir 
+      data/processed/BBBC002_m4_N200_step8_seed123
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: b2ed82afb70e03f6c83ac4017782efa0.dir
+      size: 66945345
+      nfiles: 53
+    - path: src/ptychoml/data/objects.py
+      hash: md5
+      md5: 33af6acc6199188ece04e1a341c14380
+      size: 4420
+    - path: src/ptychoml/data/prepare.py
+      hash: md5
+      md5: 4004d09c21429f4abe670491ac5f2b9d
+      size: 3869
+    - path: src/ptychoml/data/simulate.py
+      hash: md5
+      md5: ec1991586d0dbfb02155af24a1235528
+      size: 6795
+    params:
+      params.yaml:
+        prepare.crop_size: 200
+        prepare.crops_per_image: 4
+        prepare.seed: 123
+        prepare.step: 8
+    outs:
+    - path: data/processed/BBBC002_m4_N200_step8_seed123
+      hash: md5
+      md5: a8226aaafbbcd1468b125284cec481bc.dir
+      size: 1312145721
+      nfiles: 183
