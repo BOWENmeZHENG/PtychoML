@@ -11,16 +11,19 @@ Iterative ptychography solvers are physically grounded but can be slow to conver
 
 > **Status:** data simulation, reconstruction and U-Net training work today. Applying the network inside a reconstruction, and measuring the speedup, are still in progress.
 
-I made this project using the idea of a paper on which I am the first author: [doi:10.1107/S2052252526010419](https://doi.org/10.1107/S2052252526010419) (publication pending). The code for the paper is not published, so this project shows the work using non-private data.
+## About this repo
 
-The project currently provides:
+This project shares only its idea with a paper on which I am the first author: *Machine-learning-augmented acceleration of iterative ptychographic reconstruction*, IUCrJ, [doi:10.1107/S2052252526010419](https://doi.org/10.1107/S2052252526010419) (publication pending). The code here was developed from scratch, with an entirely different structure from the paper's unpublished code.
 
-- a **simulated-data pipeline** that turns microscopy images into complex-valued objects and simulates one ptychography scan (`.cxi`) per object,
-- **reconstruction tools** that reconstruct single scans for inspection or whole folders as ML training data,
-- **training** of a U-Net that maps an early reconstruction to a later one, tracked with MLflow, and
-- **cdtools extensions** for ML-modified reconstruction: the U-Net wrapper (`ComplexUNet`) and `MLAugmentedPtycho`, a `FancyPtycho` subclass that does not override anything yet.
+The paper trains and evaluates on private experimental data from a synchrotron beamline. This repo instead uses diffraction scans simulated from the public [BBBC002](https://bbbc.broadinstitute.org/BBBC002) microscopy images. Data, solver settings and model size differ from the paper's, so its results do not carry over to this code.
 
-The trained network is not yet used inside a reconstruction.
+| Component | What it does | Status |
+| --- | --- | --- |
+| Data simulation | Turns microscopy images into complex-valued objects and simulates one scan (`.cxi`) per object | Working |
+| Reconstruction | Reconstructs single scans for inspection, or whole folders as training data, with [cdtools](https://github.com/cdtools-developers/cdtools) | Working |
+| Training | Trains a U-Net to map an early reconstruction to a later one, versioned with DVC and tracked with MLflow | Working |
+| ML-augmented reconstruction | Applies the U-Net once inside the solver loop (`MLAugmentedPtycho`, currently identical to the standard model) | In progress |
+| Evaluation | Compares convergence with and without ML, using Poisson negative log-likelihood and iterations to convergence | Planned |
 
 ## Setup
 
