@@ -33,3 +33,42 @@ stages:
       md5: a8226aaafbbcd1468b125284cec481bc.dir
       size: 1312145721
       nfiles: 183
+  generate_train_data:
+    cmd: python -m ptychoml.recon.batch 
+      data/processed/BBBC002_m4_N200_step8_seed123 --out-dir 
+      data/recon/training/BBBC002_m4_N200_step8_seed123_standard_iter_100 
+      --model standard --iterations 100 --lr 0.01 --batch-size 50 --obj-padding 
+      20 --snapshot-at 5
+    deps:
+    - path: data/processed/BBBC002_m4_N200_step8_seed123
+      hash: md5
+      md5: a8226aaafbbcd1468b125284cec481bc.dir
+      size: 1312145721
+      nfiles: 183
+    - path: src/ptychoml/cdtools_ext
+      hash: md5
+      md5: 9ebfaabf1095edd37e7b7e8ce8eaf444.dir
+      size: 8873
+      nfiles: 6
+    - path: src/ptychoml/recon/batch.py
+      hash: md5
+      md5: e1b9dd5bc453799b9af7194677b2ac6f
+      size: 5568
+    - path: src/ptychoml/recon/core.py
+      hash: md5
+      md5: 4d225bfc5de2b69b543617bbc74e9e8b
+      size: 3632
+    params:
+      params.yaml:
+        recon.batch_size: 50
+        recon.iterations: 100
+        recon.lr: 0.01
+        recon.model: standard
+        recon.obj_padding: 20
+        recon.snapshot_at: '5'
+    outs:
+    - path: data/recon/training/BBBC002_m4_N200_step8_seed123_standard_iter_100
+      hash: md5
+      md5: 2cc2d87e5736337bb532f09880f10576.dir
+      size: 179877933
+      nfiles: 906
