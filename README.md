@@ -1,6 +1,15 @@
 # PtychoML
 
-Machine-learning-assisted ptychographic reconstruction built on [cdtools](https://github.com/cdtools-developers/cdtools).
+**A learned fast-forward operator for iterative ptychographic reconstruction**
+
+[![CI](https://github.com/BOWENmeZHENG/PtychoML/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BOWENmeZHENG/PtychoML/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Paper](https://img.shields.io/badge/IUCrJ-10.1107%2FS2052252526010419-9e0b0f)](https://doi.org/10.1107/S2052252526010419)
+
+Iterative ptychography solvers are physically grounded but can be slow to converge. Instead of replacing the solver with a neural network, this approach lets it warm up, applies a U-Net **once** to jump the object estimate toward convergence, and then resumes the physics-based iterations. It is built on [cdtools](https://github.com/cdtools-developers/cdtools).
+
+> **Status:** data simulation, reconstruction and U-Net training work today. Applying the network inside a reconstruction, and measuring the speedup, are still in progress.
 
 I made this project using the idea of a paper on which I am the first author: [doi:10.1107/S2052252526010419](https://doi.org/10.1107/S2052252526010419) (publication pending). The code for the paper is not published, so this project shows the work using non-private data.
 
