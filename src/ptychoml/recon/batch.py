@@ -25,6 +25,7 @@ from ptychoml.recon.core import (
     add_recon_args,
     footprint_object,
     iter_reconstruction,
+    validate_recon_args,
 )
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,7 @@ def main(argv: list[str] | None = None) -> None:
     if any(not 1 <= n <= args.iterations for n in args.snapshot_at):
         parser.error(f"--snapshot-at values must be between 1 and --iterations ({args.iterations})")
     args.snapshot_at = sorted({*args.snapshot_at, args.iterations})  # always keep the final iteration
+    validate_recon_args(parser, args)
 
     data_dir = args.data_dir if args.data_dir.exists() else PROCESSED_DIR / args.data_dir
     cxis = sorted((data_dir / "simulated").glob("*.cxi"))[args.start : args.stop]
@@ -98,6 +100,8 @@ def main(argv: list[str] | None = None) -> None:
         "batch_size": args.batch_size,
         "obj_padding": args.obj_padding,
     }
+    if args.model == "ml":  # only then, so that the meta of existing standard runs still matches
+        meta |= {"ml_checkpoint": str(args.ml_checkpoint), "ml_epochs": sorted(set(args.ml_epochs))}
     meta_path = out_dir / META
     if meta_path.exists() and not args.overwrite and json.loads(meta_path.read_text()) != meta:
         parser.error(f"{meta_path} has different settings; use a new --out-dir or pass --overwrite")
@@ -117,6 +121,8 @@ def main(argv: list[str] | None = None) -> None:
             batch_size=args.batch_size,
             obj_padding=args.obj_padding,
             device=args.device,
+            ml_checkpoint=args.ml_checkpoint,
+            ml_epochs=args.ml_epochs,
         )
         # Write then rename, so an interrupted run never leaves a half-written file that a re-run would skip.
         tmp_path = out_path.with_suffix(".tmp.npy")

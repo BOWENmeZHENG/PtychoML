@@ -36,6 +36,24 @@ uv run dvc pull                                                 # fetch data and
 uv run dvc repro                                                # run out-of-date stages
 ```
 
+## Reconstruct a single scan
+
+`ptychoml.recon.single` reconstructs one `.cxi` scan. It saves the cdtools `.h5`, amplitude and phase PNGs, and a summary figure with the loss curve under `data/recon/single_recon/`.
+
+```bash
+# standard cdtools reconstruction, also saving the object after iteration 5
+uv run python -m ptychoml.recon.single \
+    --cxi path/to/scan.cxi \
+    --model standard --iterations 100 --snapshot-at 5 6 20
+
+# the same run with the trained U-Net applied to the object after iteration 5
+uv run python -m ptychoml.recon.single \
+    --cxi path/to/scan.cxi \
+    --model ml --ml-checkpoint models/tunet.pt --ml-epochs 5 --iterations 100 --snapshot-at 5 6 20
+```
+
+`--model ml` needs the trained network, which the `train` stage writes to `models/tunet.pt`. `--ml-epochs` takes several iterations, e.g. `--ml-epochs 5 10 20`. The network is applied before the iteration is saved, so the iteration 5 snapshot of the `ml` run already includes it. Run `--help` for all options.
+
 ## Engineering
 
 - **Reproducible pipeline:** DVC versions data and models and reruns only out-of-date stages. Change settings in [`params.yaml`](params.yaml) so that DVC tracks them.
