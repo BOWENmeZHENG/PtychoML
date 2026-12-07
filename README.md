@@ -31,6 +31,10 @@ This project shares only its idea with my first-author paper, [*Machine-learning
 
 *The `process_raw` stage. Random crops of each raw image, rotated by multiples of 90°, become complex objects with amplitude A and phase ϕ. Each object is then scanned with the probe P to simulate its diffraction patterns I (one per scan position, one example shown).*
 
+![The generate_train_data and train stages: standard reconstruction takes each object from iteration 5 to iteration 100, and a U-Net learns to map the first to the second](docs/images/train.png)
+
+*The `generate_train_data` and `train` stages, with the object phase of three scans. Standard reconstruction (orange) saves each object at iterations 5 and 100. The U-Net (green) learns to map the first to the second, taking the real and imaginary parts of the complex object as two channels.*
+
 Running it needs Python ≥ 3.12, [uv](https://docs.astral.sh/uv/) and a copy of the DVC storage, which is not part of the repository:
 
 ```bash
