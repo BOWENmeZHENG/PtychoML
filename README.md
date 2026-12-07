@@ -45,18 +45,14 @@ Here *I<sub>k</sub>* and *I<sub>k</sub>*<sup>exp</sup> are the predicted and mea
 
 ## Setup
 
-You need:
-
-- Python ≥ 3.12
-- [uv](https://docs.astral.sh/uv/), which installs the dependencies
-- a copy of the DVC storage, which holds the data and trained model and is not part of the repository
+You need git, [uv](https://docs.astral.sh/uv/) and a copy of the project's DVC storage, which holds the data and trained model and is not part of the repository. uv installs Python 3.12 and all dependencies.
 
 ```bash
 git clone https://github.com/BOWENmeZHENG/PtychoML.git
 cd PtychoML
 uv sync                                                         # create the environment
-uv run dvc remote add --local -d storage /path/to/dvc-storage   # point DVC at your copy
-uv run dvc pull                                                 # fetch data and outputs
+uv run dvc remote add --local -d storage /path/to/dvc-storage   # your copy of the storage
+uv run dvc pull                                                 # fetch data, model and outputs
 ```
 
 ## Train the network
