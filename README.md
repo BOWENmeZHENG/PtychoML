@@ -7,11 +7,11 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Paper](https://img.shields.io/badge/IUCrJ-10.1107%2FS2052252526010419-9e0b0f)](https://doi.org/10.1107/S2052252526010419)
 
-Iterative ptychography solvers are physically grounded but can be slow to converge. Instead of replacing the solver with a neural network, we let it warm up, apply a U-Net **once** to jump the object estimate toward convergence, and then resume the physics-based iterations. This way, we achieve faster reconstruction while maintaining physical validity. The code is built on [cdtools](https://github.com/cdtools-developers/cdtools).
+Iterative ptychography solvers are physically grounded but can be slow to converge. Instead of replacing the solver with a neural network, we let it warm up, apply a U-Net **once** to jump the object estimate toward convergence, and then resume the physics-based iterations. This way, we achieve faster reconstruction while maintaining physical validity. The code is built on [cdtools](https://github.com/cdtools-developers/cdtools), a PyTorch library for ptychography reconstruction using automatic differentiation.
 
 ## About this repo
 
-This project shares only its idea with my first-author paper, [*Machine-learning-augmented acceleration of iterative ptychographic reconstruction*](https://doi.org/10.1107/S2052252526010419) (IUCrJ, publication pending). The code was developed from scratch, with an entirely different structure from the paper's unpublished code. It uses scans simulated from public [BBBC002](https://bbbc.broadinstitute.org/BBBC002) microscopy images instead of the paper's private beamline data, and its settings and model size differ, so the paper's results do not carry over.
+This project shares only its idea with my first-author paper, [*Machine-learning-augmented acceleration of iterative ptychographic reconstruction*](https://doi.org/10.1107/S2052252526010419) (IUCrJ, publication pending). The code was developed from scratch, with an entirely different structure from the paper's unpublished code. It uses scans simulated from public [BBBC002](https://bbbc.broadinstitute.org/BBBC002) microscopy images instead of the paper's private beamline data.
 
 ## The idea
 
@@ -26,6 +26,10 @@ This project shares only its idea with my first-author paper, [*Machine-learning
 | `process_raw` | Turns microscopy images into complex-valued objects and simulates one scan per object |
 | `generate_train_data` | Reconstructs every scan and saves the object at iterations 5 and 100 |
 | `train` | Trains a U-Net to map the first snapshot to the second |
+
+![The process_raw stage: a raw microscopy image is processed into objects with amplitude and phase, and each object is simulated with a probe into diffraction patterns](docs/images/process_raw.png)
+
+*The `process_raw` stage. Random crops of each raw image, rotated by multiples of 90°, become complex objects with amplitude A and phase ϕ. Each object is then scanned with the probe P to simulate its diffraction patterns I (one per scan position, one example shown).*
 
 Running it needs Python ≥ 3.12, [uv](https://docs.astral.sh/uv/) and a copy of the DVC storage, which is not part of the repository:
 
