@@ -17,7 +17,7 @@ This project shares only its idea with my first-author paper, [*Machine-learning
 
 ## Pipeline
 
-The pipeline has three DVC stages, defined in [`dvc.yaml`](dvc.yaml): `process_raw`, `generate_train_data` and `train`.
+Three DVC stages, defined in [`dvc.yaml`](dvc.yaml), train the network: `process_raw`, `generate_train_data` and `train`. At inference, a new scan is reconstructed as usual for 5 iterations, the trained U-Net updates the object once, and the iterations resume.
 
 ### Simulate scans
 
@@ -31,34 +31,45 @@ The pipeline has three DVC stages, defined in [`dvc.yaml`](dvc.yaml): `process_r
 
 ![Standard reconstruction takes each object from iteration 5 to iteration 100, and a U-Net learns to map the first to the second](docs/images/train.png)
 
-### Run it
+## Setup
 
-Running the pipeline needs Python ≥ 3.12, [uv](https://docs.astral.sh/uv/) and a copy of the DVC storage, which is not part of the repository:
+You need:
+
+- Python ≥ 3.12
+- [uv](https://docs.astral.sh/uv/), which installs the dependencies
+- a copy of the DVC storage, which holds the data and trained model and is not part of the repository
 
 ```bash
-uv sync
-uv run dvc remote add --local -d storage /path/to/dvc-storage   # once per clone
+git clone https://github.com/BOWENmeZHENG/PtychoML.git
+cd PtychoML
+uv sync                                                         # create the environment
+uv run dvc remote add --local -d storage /path/to/dvc-storage   # point DVC at your copy
 uv run dvc pull                                                 # fetch data and outputs
-uv run dvc repro                                                # run out-of-date stages
 ```
 
-## Reconstruct a single scan
-
-`ptychoml.recon.single` reconstructs one `.cxi` scan. It saves the cdtools `.h5`, amplitude and phase PNGs, and a summary figure with the loss curve under `data/recon/single_recon/`.
+## Train the network
 
 ```bash
-# standard cdtools reconstruction, also saving the object after iteration 5
-uv run python -m ptychoml.recon.single \
-    --cxi path/to/scan.cxi \
-    --model standard --iterations 100 --snapshot-at 5 6 20
+uv run dvc repro   # run out-of-date stages
+```
 
-# the same run with the trained U-Net applied to the object after iteration 5
+## Reconstruct new scans
+
+`ptychoml.recon.single` reconstructs one `.cxi` scan:
+
+```bash
+# with the trained U-Net applied to the object after iteration 5
 uv run python -m ptychoml.recon.single \
     --cxi path/to/scan.cxi \
     --model ml --ml-checkpoint models/tunet.pt --ml-epochs 5 --iterations 100 --snapshot-at 5 6 20
+
+# standard cdtools reconstruction of the same scan, for comparison
+uv run python -m ptychoml.recon.single \
+    --cxi path/to/scan.cxi \
+    --model standard --iterations 100 --snapshot-at 5 6 20
 ```
 
-`--model ml` needs the trained network, which the `train` stage writes to `models/tunet.pt`. `--ml-epochs` takes several iterations, e.g. `--ml-epochs 5 10 20`. The network is applied before the iteration is saved, so the iteration 5 snapshot of the `ml` run already includes it. Run `--help` for all options.
+It saves the cdtools `.h5`, amplitude and phase PNGs, and a summary figure with the loss curve under `data/recon/single_recon/`. `--model ml` needs the trained network, which the `train` stage writes to `models/tunet.pt`. `--ml-epochs` takes several iterations, e.g. `--ml-epochs 5 10 20`. The network is applied before the iteration is saved, so the iteration 5 snapshot of the `ml` run already includes it. Run `--help` for all options.
 
 ## Engineering
 
