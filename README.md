@@ -57,6 +57,8 @@ uv run dvc pull                                                 # fetch data, mo
 
 ## Train the network
 
+Settings are in [`params.yaml`](params.yaml). Edit them there, so that DVC tracks the change, then run:
+
 ```bash
 uv run dvc repro   # run out-of-date stages
 ```
@@ -81,10 +83,11 @@ It saves the cdtools `.h5`, amplitude and phase PNGs, and a summary figure with 
 
 ## Engineering
 
-- **Reproducible pipeline:** DVC versions data and models and reruns only out-of-date stages. Change settings in [`params.yaml`](params.yaml) so that DVC tracks them.
-- **Experiment tracking:** MLflow logs parameters, metrics, validation figures and checkpoints, and tags runs on pipeline data with its DVC hash.
-- **Leakage-aware validation:** the train/validation split is by source image, and the network is compared with an identity baseline.
-- **CI:** GitHub Actions runs Ruff and pytest on pull requests and pushes to `main`.
+- **Reproducibility:** DVC records which code, settings and data produced each output, including the trained model.
+- **Experiment tracking:** MLflow logs each training run's settings, metrics, validation figure and checkpoint. Browse runs with `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+- **Continuous integration:** GitHub Actions runs Ruff and pytest on pull requests and pushes to `main`.
+
+### Project layout
 
 ```
 src/ptychoml/
@@ -95,6 +98,8 @@ src/ptychoml/
 tests/           # unit tests
 docs/            # figures and project status
 ```
+
+### Development
 
 ```bash
 uv run pytest        # tests
