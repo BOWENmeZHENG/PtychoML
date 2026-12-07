@@ -21,21 +21,23 @@ This project shares only its idea with my first-author paper, [*Machine-learning
 
 ## Pipeline
 
-| Stage | What it does |
-| --- | --- |
-| `process_raw` | Turns microscopy images into complex-valued objects and simulates one scan per object |
-| `generate_train_data` | Reconstructs every scan and saves the object at iterations 5 and 100 |
-| `train` | Trains a U-Net to map the first snapshot to the second |
+The pipeline has three DVC stages, defined in [`dvc.yaml`](dvc.yaml): `process_raw`, `generate_train_data` and `train`.
 
-![The process_raw stage: a raw microscopy image is processed into objects with amplitude and phase, and each object is simulated with a probe into diffraction patterns](docs/images/process_raw.png)
+### Simulate scans
 
-*The `process_raw` stage. Random crops of each raw image, rotated by multiples of 90°, become complex objects with amplitude A and phase ϕ. Each object is then scanned with the probe P to simulate its diffraction patterns I (one per scan position, one example shown).*
+`process_raw` takes random crops of each microscopy image, rotates them by multiples of 90° and drops those that are only background. Each remaining crop becomes a complex object with amplitude *A* and phase *ϕ*, which is scanned with a probe *P* to simulate one diffraction pattern *I* per scan position.
 
-![The generate_train_data and train stages: standard reconstruction takes each object from iteration 5 to iteration 100, and a U-Net learns to map the first to the second](docs/images/train.png)
+![A raw microscopy image is processed into objects with amplitude and phase, and each object is simulated with a probe into diffraction patterns](docs/images/process_raw.png)
 
-*The `generate_train_data` and `train` stages, with the object phase of three scans. Standard reconstruction (orange) saves each object at iterations 5 and 100. The U-Net (green) learns to map the first to the second, taking the real and imaginary parts of the complex object as two channels.*
+### Learn the fast-forward step
 
-Running it needs Python ≥ 3.12, [uv](https://docs.astral.sh/uv/) and a copy of the DVC storage, which is not part of the repository:
+`generate_train_data` runs a standard reconstruction on every scan and saves the object at iterations 5 and 100. `train` then trains a U-Net to map the first snapshot to the second, with the real and imaginary parts of the object as two channels. The figure shows the object phase for three scans.
+
+![Standard reconstruction takes each object from iteration 5 to iteration 100, and a U-Net learns to map the first to the second](docs/images/train.png)
+
+### Run it
+
+Running the pipeline needs Python ≥ 3.12, [uv](https://docs.astral.sh/uv/) and a copy of the DVC storage, which is not part of the repository:
 
 ```bash
 uv sync
