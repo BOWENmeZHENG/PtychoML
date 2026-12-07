@@ -7,17 +7,13 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Paper](https://img.shields.io/badge/IUCrJ-10.1107%2FS2052252526010419-9e0b0f)](https://doi.org/10.1107/S2052252526010419)
 
-Iterative ptychography solvers are physically grounded but can be slow to converge. Instead of replacing the solver with a neural network, we let it warm up, apply a U-Net **once** to jump the object estimate toward convergence, and then resume the physics-based iterations. This way, we achieve faster reconstruction while maintaining physical validity. The code is built on [cdtools](https://github.com/cdtools-developers/cdtools), a PyTorch library for ptychography reconstruction using automatic differentiation.
-
-## About this repo
-
-This project shares only its idea with my first-author paper, [*Machine-learning-augmented acceleration of iterative ptychographic reconstruction*](https://doi.org/10.1107/S2052252526010419) (IUCrJ, publication pending). The code was developed from scratch, with an entirely different structure from the paper's unpublished code. It uses scans simulated from public [BBBC002](https://bbbc.broadinstitute.org/BBBC002) microscopy images instead of the paper's private beamline data.
-
-## The idea
+Iterative ptychography solvers are physically grounded but can be slow to converge. Instead of replacing the solver with a neural network, we let it warm up, apply a U-Net **once** to jump the object estimate toward convergence, and then resume the physics-based iterations. This way, we achieve faster reconstruction while maintaining physical validity.
 
 ![Ptychographic reconstruction with a U-Net fast-forward step: (a) overall workflow, (b) what the network learns, (c) one solver iteration](docs/images/framework.png)
 
-*Figure 1 of the paper (CC BY 4.0), showing its experimental data. (a) Overall workflow. (b) The network learns to map the object at iteration 5 to the object at iteration 100. (c) Inside the solver loop, it updates the object only once, at iteration i<sub>ML</sub>.*
+*Figure 1 of [the paper](https://doi.org/10.1107/S2052252526010419) (CC BY 4.0), showing its experimental data. (a) Overall workflow. (b) The network learns to map the object at iteration 5 to the object at iteration 100. (c) Inside the solver loop, it updates the object only once, at iteration i<sub>ML</sub>.*
+
+This project shares only its idea with my first-author paper, [*Machine-learning-augmented acceleration of iterative ptychographic reconstruction*](https://doi.org/10.1107/S2052252526010419) (IUCrJ, publication pending). The code was developed from scratch, with an entirely different structure from the paper's unpublished code. It is built on [cdtools](https://github.com/cdtools-developers/cdtools), a PyTorch library for ptychography reconstruction using automatic differentiation, and uses scans simulated from public [BBBC002](https://bbbc.broadinstitute.org/BBBC002) microscopy images instead of the paper's private beamline data.
 
 ## Pipeline
 
