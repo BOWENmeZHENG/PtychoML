@@ -18,6 +18,7 @@ from ptychoml.recon.core import (
     footprint_object,
     iter_reconstruction,
     load_ground_truth,
+    validate_recon_args,
 )
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if any(not 1 <= n <= args.iterations for n in args.snapshot_at):
         parser.error(f"--snapshot-at values must be between 1 and --iterations ({args.iterations})")
+    validate_recon_args(parser, args)
 
     if not args.show:
         matplotlib.use("Agg")  # headless: only write files
@@ -92,7 +94,15 @@ def main(argv: list[str] | None = None) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     for epoch, model in iter_reconstruction(
-        args.cxi, args.model, args.iterations, args.lr, args.batch_size, args.obj_padding, args.device
+        args.cxi,
+        args.model,
+        args.iterations,
+        args.lr,
+        args.batch_size,
+        args.obj_padding,
+        args.device,
+        args.ml_checkpoint,
+        args.ml_epochs,
     ):
         logger.info(model.report())
         if epoch in args.snapshot_at:

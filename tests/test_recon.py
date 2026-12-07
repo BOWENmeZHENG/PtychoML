@@ -1,49 +1,27 @@
 import json
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
-from cdtools.datasets import Ptycho2DDataset
+from conftest import OBJ_SHAPE, PADDING
 
-from ptychoml.data.simulate import make_probe, simulate_cxi
+from ptychoml.cdtools_ext.tools import ComplexUNet, save_checkpoint
 from ptychoml.recon import batch, single
 from ptychoml.recon.core import footprint_object, iter_reconstruction, load_ground_truth
 
-WAVELENGTH = 1.24e-9
-# Same tiny geometry as tests/test_simulate.py.
-DETECTOR_GEOMETRY = {
-    "distance": np.float32(0.112),
-    "basis": np.array([[0.0, -1.2e-4], [-1.2e-4, 0.0], [0.0, 0.0]]),
-    "corner": np.array([0.00592, 0.00618, 0.112]),
-}
-PROBE_SHAPE = (16, 16)
-OBJ_SHAPE = (24, 24)
-PADDING = 4
 ITERATIONS = 3
 # Options shared by the CLI tests, and the matching keyword arguments for iter_reconstruction.
 CLI_ARGS = ["--obj-padding", str(PADDING), "--batch-size", "10"]
 RECON_KWARGS = {"obj_padding": PADDING, "batch_size": 10}
 
 
-@pytest.fixture(scope="module")
-def sim_dir(tmp_path_factory):
-    """A folder in the processed-data layout holding one tiny simulated scan."""
-    root = tmp_path_factory.mktemp("processed")
-    torch.manual_seed(0)
-    obj = torch.polar(1.0 - 0.3 * torch.rand(OBJ_SHAPE), torch.rand(OBJ_SHAPE))
-    ref = SimpleNamespace(wavelength=WAVELENGTH, detector_geometry=DETECTOR_GEOMETRY)
-    # Only the geometry read is stubbed; the simulated file is later read back with the real from_cxi.
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(Ptycho2DDataset, "from_cxi", lambda *args, **kwargs: ref)
-        probe = make_probe(PROBE_SHAPE, 4.0)
-        simulate_cxi(obj, root / "simulated" / "sim_00000.cxi", "geometry.cxi", probe=probe, step=4)
-    return root
-
-
 @pytest.fixture
-def cxi(sim_dir):
-    return sim_dir / "simulated" / "sim_00000.cxi"
+def ml_ckpt(tmp_path):
+    """A checkpoint of a small random network, built for a shape other than the scan's object."""
+    torch.manual_seed(0)
+    path = tmp_path / "net.pt"
+    save_checkpoint(path, ComplexUNet(image_shape=(8, 8), depth=2, base_channels=4), scale=1.5)
+    return path
 
 
 class TestCore:
@@ -59,6 +37,27 @@ class TestCore:
 
     def test_load_ground_truth(self, cxi):
         assert load_ground_truth(cxi).shape == OBJ_SHAPE
+
+    def test_ml_model_applies_the_network_after_the_chosen_epochs(self, cxi, ml_ckpt):
+        def run(model_name):
+            torch.manual_seed(0)
+            objs = {}
+            for epoch, model in iter_reconstruction(
+                cxi, model_name, iterations=ITERATIONS, ml_checkpoint=ml_ckpt, ml_epochs=[2], **RECON_KWARGS
+            ):
+                objs[epoch] = footprint_object(model, PADDING)
+            return model, objs
+
+        standard, standard_objs = run("standard")
+        ml, ml_objs = run("ml")
+        assert ml.ml_applied == [2]
+        assert np.array_equal(ml_objs[1], standard_objs[1])  # nothing before the epoch
+        assert not np.array_equal(ml_objs[2], standard_objs[2])  # the epoch is yielded after the network was applied
+        assert not hasattr(standard, "ml_applied")
+
+    def test_standard_model_ignores_the_ml_options(self, cxi, tmp_path):
+        epochs = [e for e, _ in iter_reconstruction(cxi, ml_checkpoint=tmp_path / "missing.pt", **RECON_KWARGS)]
+        assert epochs[0] == 1
 
 
 class TestBatch:
@@ -99,6 +98,32 @@ class TestBatch:
         with pytest.raises(SystemExit):
             batch.main([str(sim_dir), "--out-dir", str(tmp_path), "--iterations", "2", "--snapshot-at", "5"])
 
+    def test_standard_meta_has_no_ml_settings(self, sim_dir, tmp_path):
+        self.run(sim_dir, tmp_path)
+        assert not {"ml_checkpoint", "ml_epochs"} & json.loads((tmp_path / "meta.json").read_text()).keys()
+
+    def test_ml_model_records_its_settings(self, sim_dir, tmp_path, ml_ckpt):
+        self.run(sim_dir, tmp_path, "--model", "ml", "--ml-checkpoint", str(ml_ckpt), "--ml-epochs", "2", "1", "2")
+        meta = json.loads((tmp_path / "meta.json").read_text())
+        assert meta["model"] == "ml"
+        assert meta["ml_epochs"] == [1, 2]
+        assert meta["ml_checkpoint"] == str(ml_ckpt)
+        assert np.load(tmp_path / "recon_00000.npy", mmap_mode="r").shape == (2, *OBJ_SHAPE)
+
+    def test_changed_ml_epochs_in_existing_folder_are_an_error(self, sim_dir, tmp_path, ml_ckpt):
+        args = ["--model", "ml", "--ml-checkpoint", str(ml_ckpt)]
+        self.run(sim_dir, tmp_path, *args, "--ml-epochs", "2")
+        with pytest.raises(SystemExit):
+            self.run(sim_dir, tmp_path, *args, "--ml-epochs", "1")
+
+    def test_ml_epochs_beyond_iterations_are_an_error(self, sim_dir, tmp_path, ml_ckpt):
+        with pytest.raises(SystemExit):
+            self.run(sim_dir, tmp_path, "--model", "ml", "--ml-checkpoint", str(ml_ckpt), "--ml-epochs", "9")
+
+    def test_ml_model_without_a_checkpoint_is_an_error(self, sim_dir, tmp_path):
+        with pytest.raises(SystemExit):
+            self.run(sim_dir, tmp_path, "--model", "ml", "--ml-checkpoint", str(tmp_path / "missing.pt"))
+
 
 class TestSingle:
     def test_saves_final_and_snapshot_results(self, cxi, tmp_path):
@@ -109,3 +134,12 @@ class TestSingle:
         names = {p.name for p in tmp_path.iterdir()}
         assert {"final.h5", "final_obj_amplitude.png", "final_obj_phase.png", "final_summary.png"} <= names
         assert {"sim_00000_standard_iter_2.h5", "sim_00000_standard_iter_2_obj_phase.png"} <= names
+
+    def test_ml_model_saves_results(self, cxi, tmp_path, ml_ckpt):
+        out = tmp_path / "final.h5"
+        single.main(
+            ["--cxi", str(cxi), "--out", str(out), "--iterations", str(ITERATIONS), "--model", "ml"]
+            + ["--ml-checkpoint", str(ml_ckpt), "--ml-epochs", "2"]
+            + CLI_ARGS
+        )
+        assert {"final.h5", "final_summary.png"} <= {p.name for p in tmp_path.iterdir()}

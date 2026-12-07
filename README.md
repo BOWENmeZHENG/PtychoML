@@ -7,41 +7,87 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Paper](https://img.shields.io/badge/IUCrJ-10.1107%2FS2052252526010419-9e0b0f)](https://doi.org/10.1107/S2052252526010419)
 
-Iterative ptychography solvers are physically grounded but can be slow to converge. Instead of replacing the solver with a neural network, we let it warm up, apply a U-Net **once** to jump the object estimate toward convergence, and then resume the physics-based iterations. This way, we achieve faster reconstruction while maintaining physical validity. The code is built on [cdtools](https://github.com/cdtools-developers/cdtools).
-
-## About this repo
-
-This project shares only its idea with my first-author paper, [*Machine-learning-augmented acceleration of iterative ptychographic reconstruction*](https://doi.org/10.1107/S2052252526010419) (IUCrJ, publication pending). The code was developed from scratch, with an entirely different structure from the paper's unpublished code. It uses scans simulated from public [BBBC002](https://bbbc.broadinstitute.org/BBBC002) microscopy images instead of the paper's private beamline data, and its settings and model size differ, so the paper's results do not carry over.
-
-## The idea
+Iterative ptychography solvers are physically grounded but can be slow to converge. Instead of replacing the solver with a neural network, we let it warm up, apply a U-Net **once** to jump the object estimate toward convergence, and then resume the physics-based iterations. This way, we achieve faster reconstruction while maintaining physical validity.
 
 ![Ptychographic reconstruction with a U-Net fast-forward step: (a) overall workflow, (b) what the network learns, (c) one solver iteration](docs/images/framework.png)
 
-*Figure 1 of the paper (CC BY 4.0), showing its experimental data. (a) Overall workflow. (b) The network learns to map the object at iteration 5 to the object at iteration 100. (c) Inside the solver loop, it updates the object only once, at iteration i<sub>ML</sub>.*
+*Figure 1 of [the paper](https://doi.org/10.1107/S2052252526010419) (CC BY 4.0), showing its experimental data. (a) Overall workflow. (b) The network learns to map the object at iteration 5 to the object at iteration 100. (c) Inside the solver loop, it updates the object only once, at iteration i<sub>ML</sub>.*
+
+This project shares only its idea with my first-author paper, [*Machine-learning-augmented acceleration of iterative ptychographic reconstruction*](https://doi.org/10.1107/S2052252526010419) (IUCrJ, publication pending). The code was developed from scratch, with an entirely different structure from the paper's unpublished code. It is built on [cdtools](https://github.com/cdtools-developers/cdtools), a PyTorch library for ptychography reconstruction using automatic differentiation, and uses scans simulated from public [BBBC002](https://bbbc.broadinstitute.org/BBBC002) microscopy images instead of the paper's private beamline data.
 
 ## Pipeline
 
-| Stage | What it does |
-| --- | --- |
-| `process_raw` | Turns microscopy images into complex-valued objects and simulates one scan per object |
-| `generate_train_data` | Reconstructs every scan and saves the object at iterations 5 and 100 |
-| `train` | Trains a U-Net to map the first snapshot to the second |
+Three DVC stages, defined in [`dvc.yaml`](dvc.yaml), train the network: `process_raw`, `generate_train_data` and `train`. The trained network is then applied at inference.
 
-Running it needs Python ≥ 3.12, [uv](https://docs.astral.sh/uv/) and a copy of the DVC storage, which is not part of the repository:
+### Simulate scans
+
+`process_raw` takes random crops of each microscopy image, rotates them by multiples of 90° and drops those that are only background. Each remaining crop becomes a complex object with amplitude *A* and phase *ϕ*, which is scanned with a probe *P* to simulate one diffraction pattern *I* per scan position.
+
+![A raw microscopy image is processed into objects with amplitude and phase, and each object is simulated with a probe into diffraction patterns](docs/images/process_raw.png)
+
+### Learn the fast-forward step
+
+`generate_train_data` runs a standard reconstruction on every scan and saves the object at iterations 5 and 100. `train` then trains a U-Net to map the first snapshot to the second, with the real and imaginary parts of the object as two channels. The figure shows the object phase for three scans.
+
+![Standard reconstruction takes each object from iteration 5 to iteration 100, and a U-Net learns to map the first to the second](docs/images/train.png)
+
+### Inference
+
+A new scan is reconstructed as usual for 5 iterations, the trained U-Net updates the object once, and the iterations resume. As in the paper, the result is compared with a standard reconstruction of the same scan using the Poisson negative log-likelihood (NLL):
+
+```math
+\mathcal{L} = \sum_k \left( I_k - I_k^{\mathrm{exp}} \log I_k \right)
+```
+
+Here *I<sub>k</sub>* and *I<sub>k</sub>*<sup>exp</sup> are the predicted and measured diffraction intensities. Lower is better, and no ground-truth object is needed.
+
+![Placeholder for the inference figure: Poisson NLL of standard and ML-augmented reconstruction](docs/images/inference_placeholder.svg)
+
+## Setup
+
+You need git, [uv](https://docs.astral.sh/uv/) and a copy of the project's DVC storage, which holds the data and trained model and is not part of the repository. uv installs Python 3.12 and all dependencies.
 
 ```bash
-uv sync
-uv run dvc remote add --local -d storage /path/to/dvc-storage   # once per clone
-uv run dvc pull                                                 # fetch data and outputs
-uv run dvc repro                                                # run out-of-date stages
+git clone https://github.com/BOWENmeZHENG/PtychoML.git
+cd PtychoML
+uv sync                                                         # create the environment
+uv run dvc remote add --local -d storage /path/to/dvc-storage   # your copy of the storage
+uv run dvc pull                                                 # fetch data, model and outputs
 ```
+
+## Train the network
+
+Settings are in [`params.yaml`](params.yaml). Edit them there, so that DVC tracks the change, then run:
+
+```bash
+uv run dvc repro   # run out-of-date stages
+```
+
+## Reconstruct new scans
+
+`ptychoml.recon.single` reconstructs one `.cxi` scan:
+
+```bash
+# with the trained U-Net applied to the object after iteration 5
+uv run python -m ptychoml.recon.single \
+    --cxi path/to/scan.cxi \
+    --model ml --ml-checkpoint models/tunet.pt --ml-epochs 5 --iterations 100 --snapshot-at 5 6 20
+
+# standard cdtools reconstruction of the same scan, for comparison
+uv run python -m ptychoml.recon.single \
+    --cxi path/to/scan.cxi \
+    --model standard --iterations 100 --snapshot-at 5 6 20
+```
+
+It saves the cdtools `.h5`, amplitude and phase PNGs, and a summary figure with the loss curve under `data/recon/single_recon/`. `--model ml` needs the trained network, which the `train` stage writes to `models/tunet.pt`. `--ml-epochs` takes several iterations, e.g. `--ml-epochs 5 10 20`. The network is applied before the iteration is saved, so the iteration 5 snapshot of the `ml` run already includes it. Run `--help` for all options.
 
 ## Engineering
 
-- **Reproducible pipeline:** DVC versions data and models and reruns only out-of-date stages. Change settings in [`params.yaml`](params.yaml) so that DVC tracks them.
-- **Experiment tracking:** MLflow logs parameters, metrics, validation figures and checkpoints, and tags runs on pipeline data with its DVC hash.
-- **Leakage-aware validation:** the train/validation split is by source image, and the network is compared with an identity baseline.
-- **CI:** GitHub Actions runs Ruff and pytest on pull requests and pushes to `main`.
+- **Reproducibility:** DVC records which code, settings and data produced each output, including the trained model.
+- **Experiment tracking:** MLflow logs each training run's settings, metrics, validation figure and checkpoint. Browse runs with `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+- **Continuous integration:** GitHub Actions runs Ruff and pytest on pull requests and pushes to `main`.
+
+### Project layout
 
 ```
 src/ptychoml/
@@ -52,6 +98,8 @@ src/ptychoml/
 tests/           # unit tests
 docs/            # figures and project status
 ```
+
+### Development
 
 ```bash
 uv run pytest        # tests

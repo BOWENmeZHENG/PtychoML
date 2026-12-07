@@ -7,14 +7,18 @@ from pathlib import Path
 import cdtools
 import h5py
 import numpy as np
+import torch
 
 from ptychoml.cdtools_ext import MLAugmentedPtycho
+from ptychoml.cdtools_ext.tools import load_checkpoint
 
 __all__ = [
     "BS",
     "GT_OBJ",
     "ITERATIONS",
     "LR",
+    "ML_CHECKPOINT",
+    "ML_EPOCHS",
     "MODELS",
     "OBJ_PADDING",
     "OUT_DIR",
@@ -24,6 +28,7 @@ __all__ = [
     "iter_reconstruction",
     "load_ground_truth",
     "probe_array",
+    "validate_recon_args",
 ]
 
 ROOT_DIR = Path(__file__).parents[3]
@@ -37,6 +42,8 @@ ITERATIONS = 100
 LR = 0.01
 BS = 50
 OBJ_PADDING = 20
+ML_CHECKPOINT = ROOT_DIR / "models/tunet.pt"  # written by ptychoml.train.train
+ML_EPOCHS = [5]  # the network maps iteration 5 to iteration 100 (params.yaml, train.input_iter)
 GT_OBJ = "entry_1/image_1/data"  # ground-truth object written by ptychoml.data.simulate
 
 
@@ -50,6 +57,30 @@ def add_recon_args(parser: argparse.ArgumentParser) -> None:
         "--obj-padding", type=int, default=OBJ_PADDING, help="Object padding in pixels around the scanned area"
     )
     parser.add_argument("--device", default=None, help="Torch device, e.g. 'cuda' or 'mps' (default: CPU)")
+    parser.add_argument(
+        "--ml-checkpoint",
+        type=Path,
+        default=ML_CHECKPOINT,
+        help="Network checkpoint from ptychoml.train.train, used by --model ml",
+    )
+    parser.add_argument(
+        "--ml-epochs",
+        type=int,
+        nargs="+",
+        default=ML_EPOCHS,
+        metavar="ITER",
+        help="Apply the network after these iterations, e.g. '--ml-epochs 5 10 20'. Used by --model ml",
+    )
+
+
+def validate_recon_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Exit with a usage error if ``--model ml`` was given without a checkpoint or with epochs outside the run."""
+    if args.model != "ml":
+        return
+    if not args.ml_checkpoint.is_file():
+        parser.error(f"--ml-checkpoint {args.ml_checkpoint} does not exist; train a network first")
+    if any(not 1 <= n <= args.iterations for n in args.ml_epochs):
+        parser.error(f"--ml-epochs values must be between 1 and --iterations ({args.iterations})")
 
 
 def iter_reconstruction(
@@ -60,13 +91,25 @@ def iter_reconstruction(
     batch_size: int = BS,
     obj_padding: int = OBJ_PADDING,
     device: str | None = None,
+    ml_checkpoint: str | Path = ML_CHECKPOINT,
+    ml_epochs: list[int] | tuple[int, ...] = ML_EPOCHS,
 ) -> Iterator[tuple[int, cdtools.models.CDIModel]]:
     """Reconstruct ``cxi`` and yield ``(epoch, model)`` after each iteration, with epochs counted from 1.
+
+    With ``model_name="ml"``, the network in ``ml_checkpoint`` is applied to the object after each epoch in
+    ``ml_epochs``, before that epoch is yielded. It is rebuilt for the shape of the (padded) object, with the trained
+    weights. ``ml_checkpoint`` and ``ml_epochs`` are ignored by the standard model.
 
     The same model object is yielded every time, so copy whatever you need before advancing.
     """
     dataset = cdtools.datasets.Ptycho2DDataset.from_cxi(str(cxi))
     model = MODELS[model_name].from_dataset(dataset, obj_padding=obj_padding)
+    if model_name == "ml":
+        # Building the network draws random initial weights. Without this, the batch order of the run would differ
+        # from the standard model's with the same seed, and the two could not be compared before the network is applied.
+        with torch.random.fork_rng(devices=[]):
+            net, scale = load_checkpoint(ml_checkpoint, image_shape=tuple(model.obj.shape[-2:]))
+        model.set_ml(net, ml_epochs, scale=scale)
     if device:
         dataset.get_as(device=device)
         model.to(device=device)

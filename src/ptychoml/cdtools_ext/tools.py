@@ -77,10 +77,20 @@ def save_checkpoint(path: str | Path, model: ComplexUNet, scale: float) -> None:
     torch.save({"config": config, "state_dict": model.state_dict(), "scale": scale}, path)
 
 
-def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") -> tuple[ComplexUNet, float]:
-    """Rebuild a ``ComplexUNet`` saved by ``save_checkpoint``, in eval mode, and return it with its data scale."""
+def load_checkpoint(
+    path: str | Path, map_location: str | torch.device = "cpu", image_shape: tuple[int, int] | None = None
+) -> tuple[ComplexUNet, float]:
+    """Rebuild a ``ComplexUNet`` saved by ``save_checkpoint``, in eval mode, and return it with its data scale.
+
+    The weights do not depend on the image size, but a ``TUNet`` only takes the shape it was built for, or shapes
+    divisible by ``2**(depth - 1)``. To apply the network to an object of another shape, pass that shape as
+    ``image_shape``: the network is built for it and loaded with the same weights.
+    """
     checkpoint = torch.load(path, map_location=map_location, weights_only=True)
-    model = ComplexUNet(**checkpoint["config"])
+    config = checkpoint["config"]
+    if image_shape is not None:
+        config = {**config, "image_shape": tuple(image_shape)}
+    model = ComplexUNet(**config)
     model.load_state_dict(checkpoint["state_dict"])
     return model.eval(), checkpoint["scale"]
 

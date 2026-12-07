@@ -5,7 +5,9 @@ from ptychoml.cdtools_ext.tools import (
     ComplexUNet,
     ch2_to_complex,
     complex_to_2ch,
+    load_checkpoint,
     process_obj,
+    save_checkpoint,
 )
 
 H, W = 16, 16
@@ -57,6 +59,36 @@ class TestComplexUNet:
         grads = [p.grad for p in unet.parameters() if p.requires_grad]
         assert grads
         assert all(g is not None for g in grads)
+
+
+class TestCheckpoint:
+    @pytest.fixture
+    def path(self, tmp_path):
+        torch.manual_seed(0)
+        save_checkpoint(tmp_path / "net.pt", ComplexUNet(image_shape=(32, 32), depth=3, base_channels=4), scale=2.5)
+        return tmp_path / "net.pt"
+
+    def test_roundtrip_gives_eval_mode_and_scale(self, path):
+        model, scale = load_checkpoint(path)
+        assert tuple(model.image_shape) == (32, 32)
+        assert scale == 2.5
+        assert not model.training
+
+    def test_image_shape_override_keeps_the_weights(self, path):
+        original, _ = load_checkpoint(path)
+        other, _ = load_checkpoint(path, image_shape=(34, 34))
+        assert tuple(other.image_shape) == (34, 34)
+        for a, b in zip(original.state_dict().values(), other.state_dict().values(), strict=True):
+            assert torch.equal(a, b)
+
+    def test_override_makes_a_shape_the_checkpoint_network_rejects_work(self, path):
+        obj = torch.complex(torch.randn(34, 34), torch.randn(34, 34))
+        original, _ = load_checkpoint(path)
+        with torch.no_grad(), pytest.raises(RuntimeError):
+            process_obj(obj, original)
+        other, _ = load_checkpoint(path, image_shape=(34, 34))
+        with torch.no_grad():
+            assert process_obj(obj, other).shape == (34, 34)
 
 
 class TestProcessObj:
