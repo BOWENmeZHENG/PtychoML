@@ -17,7 +17,7 @@ This project shares only its idea with my first-author paper, [*Machine-learning
 
 ## Pipeline
 
-Three DVC stages, defined in [`dvc.yaml`](dvc.yaml), train the network: `process_raw`, `generate_train_data` and `train`. At inference, a new scan is reconstructed as usual for 5 iterations, the trained U-Net updates the object once, and the iterations resume.
+Three DVC stages, defined in [`dvc.yaml`](dvc.yaml), train the network: `process_raw`, `generate_train_data` and `train`. The trained network is then applied at inference.
 
 ### Simulate scans
 
@@ -30,6 +30,18 @@ Three DVC stages, defined in [`dvc.yaml`](dvc.yaml), train the network: `process
 `generate_train_data` runs a standard reconstruction on every scan and saves the object at iterations 5 and 100. `train` then trains a U-Net to map the first snapshot to the second, with the real and imaginary parts of the object as two channels. The figure shows the object phase for three scans.
 
 ![Standard reconstruction takes each object from iteration 5 to iteration 100, and a U-Net learns to map the first to the second](docs/images/train.png)
+
+### Inference
+
+A new scan is reconstructed as usual for 5 iterations, the trained U-Net updates the object once, and the iterations resume. As in the paper, the result is compared with a standard reconstruction of the same scan using the Poisson negative log-likelihood (NLL):
+
+```math
+\mathcal{L} = \sum_k \left( I_k - I_k^{\mathrm{exp}} \log I_k \right)
+```
+
+Here *I<sub>k</sub>* and *I<sub>k</sub>*<sup>exp</sup> are the predicted and measured diffraction intensities. Lower is better, and no ground-truth object is needed.
+
+![Placeholder for the inference figure: Poisson NLL of standard and ML-augmented reconstruction](docs/images/inference_placeholder.svg)
 
 ## Setup
 
