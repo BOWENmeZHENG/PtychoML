@@ -1,6 +1,6 @@
 """Compare the standard and ML reconstructions of one scan side by side.
 
-Run both models with ptychoml.recon.single first, then:
+Run both models with ptychoml.recon.single first, with default settings (--iterations and --snapshot-at are free), then:
 
     uv run python scripts/compare_recon.py sim_00132
 
@@ -9,13 +9,14 @@ the ground truth, for simulated scans) above the Poisson NLL curves.
 """
 
 import argparse
+from pathlib import Path
 
 import h5py
 import numpy as np
 from matplotlib.figure import Figure
 
-from ptychoml.recon.core import OBJ_PADDING, PROCESSED_DIR, load_ground_truth
-from ptychoml.recon.single import SINGLE_DIR
+from ptychoml.recon.core import OBJ_PADDING, PROCESSED_DIR, add_recon_args, load_ground_truth
+from ptychoml.recon.single import SINGLE_DIR, run_name
 
 MODELS = ("standard", "ml")
 
@@ -25,10 +26,15 @@ def main() -> None:
     parser.add_argument("scan", help="Scan name, e.g. sim_00132")
     scan = parser.parse_args().scan
 
+    defaults = argparse.ArgumentParser()
+    add_recon_args(defaults)
+
     runs = {}  # model -> {iteration: h5 path}
     for model in MODELS:
         prefix = f"{scan}_{model}"
-        paths = (SINGLE_DIR / prefix).glob(f"{prefix}_iter_*.h5")
+        settings = defaults.parse_args(["--model", model])
+        settings.cxi = Path(f"{scan}.cxi")
+        paths = (SINGLE_DIR / run_name(settings)).glob(f"{prefix}_iter_*.h5")
         runs[model] = {int(path.stem.rsplit("_", 1)[1]): path for path in paths}
     iterations = sorted(runs["standard"].keys() & runs["ml"].keys())
     if not iterations:

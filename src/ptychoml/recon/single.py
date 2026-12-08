@@ -29,6 +29,20 @@ CXI = ROOT_DIR / "data/toy/AuBalls_700ms_30nmStep_3_6SS_filter.cxi"
 SINGLE_DIR = OUT_DIR / "single_recon"  # keeps these inspection runs apart from the batch training data
 
 
+def run_name(args):
+    """Name a run by its scan, model and settings, so that runs with different settings do not collide.
+
+    The number of iterations is left out because it is part of each file name.
+    """
+    parts = [args.cxi.stem, args.model, f"lr{args.lr}", f"batch-size{args.batch_size}"]
+    parts.append(f"obj-padding{args.obj_padding}")
+    if args.model == "ml":  # the standard model ignores these
+        checkpoint = args.ml_checkpoint.resolve()
+        parts.append(f"ml-epochs{'-'.join(map(str, args.ml_epochs))}")
+        parts.append(f"ml-checkpoint-{checkpoint.parent.name}-{checkpoint.stem}")
+    return "_".join(parts)
+
+
 def save_results(model, h5_path, obj_padding, plt):
     """Save the model and its Poisson NLL per iteration to h5_path, plus object amplitude and phase PNGs next to it."""
     model.save_to_h5(h5_path)
@@ -75,8 +89,8 @@ def main(argv: list[str] | None = None) -> None:
         "--out",
         type=Path,
         default=None,
-        help=f"Output .h5 path (default: {SINGLE_DIR.name}/<cxi name>_<model>/<cxi name>_<model>_iter_<iterations>.h5 "
-        f"under {OUT_DIR})",
+        help=f"Output .h5 path (default: {SINGLE_DIR.name}/<run>/<cxi name>_<model>_iter_<iterations>.h5 under "
+        f"{OUT_DIR}, where <run> is <cxi name>_<model> followed by the settings)",
     )
     parser.add_argument(
         "--snapshot-at",
@@ -98,7 +112,7 @@ def main(argv: list[str] | None = None) -> None:
     from matplotlib import pyplot as plt
 
     prefix = f"{args.cxi.stem}_{args.model}"
-    out_path = args.out or SINGLE_DIR / prefix / f"{prefix}_iter_{args.iterations}.h5"
+    out_path = args.out or SINGLE_DIR / run_name(args) / f"{prefix}_iter_{args.iterations}.h5"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     for epoch, model in iter_reconstruction(

@@ -139,6 +139,13 @@ class TestSingle:
             with h5py.File(path) as f:
                 assert f["nll_history"].shape == (iterations,)
 
+    def test_runs_with_different_settings_get_their_own_folders(self, cxi, tmp_path, monkeypatch):
+        monkeypatch.setattr(single, "SINGLE_DIR", tmp_path / "out")
+        for lr in ("0.01", "0.02"):  # the default, then a changed value
+            single.main(["--cxi", str(cxi), "--iterations", "1", "--lr", lr])
+        folders = {p.name for p in (tmp_path / "out").iterdir()}
+        assert folders == {f"sim_00000_standard_lr{lr}_batch-size50_obj-padding20" for lr in ("0.01", "0.02")}
+
     def test_ml_model_saves_results(self, cxi, tmp_path, ml_ckpt):
         out = tmp_path / "final.h5"
         single.main(
