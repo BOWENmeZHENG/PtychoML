@@ -9,6 +9,7 @@ __all__ = [
     "ch2_to_complex",
     "complex_to_2ch",
     "load_checkpoint",
+    "load_val_scans",
     "process_obj",
     "save_checkpoint",
 ]
@@ -65,8 +66,11 @@ def ch2_to_complex(x: torch.Tensor) -> torch.Tensor:
     return torch.view_as_complex(x)
 
 
-def save_checkpoint(path: str | Path, model: ComplexUNet, scale: float) -> None:
-    """Save the weights, the arguments needed to rebuild ``model`` and the ``scale`` its data was divided by."""
+def save_checkpoint(path: str | Path, model: ComplexUNet, scale: float, val_scans: list[str] | None = None) -> None:
+    """Save the weights, the arguments needed to rebuild ``model`` and the ``scale`` its data was divided by.
+
+    ``val_scans`` are the names of the scans held out from fitting the weights, for ``load_val_scans``.
+    """
     config = {
         "image_shape": tuple(model.image_shape),
         "depth": model.depth,
@@ -74,7 +78,18 @@ def save_checkpoint(path: str | Path, model: ComplexUNet, scale: float) -> None:
         "growth_rate": model.growth_rate,
         "hidden_rate": model.hidden_rate,
     }
-    torch.save({"config": config, "state_dict": model.state_dict(), "scale": scale}, path)
+    checkpoint = {"config": config, "state_dict": model.state_dict(), "scale": scale}
+    if val_scans is not None:
+        checkpoint["val_scans"] = list(val_scans)
+    torch.save(checkpoint, path)
+
+
+def load_val_scans(path: str | Path) -> list[str]:
+    """Names of the validation scans, e.g. ``sim_00006``, of a checkpoint saved by ``save_checkpoint``."""
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    if "val_scans" not in checkpoint:
+        raise ValueError(f"{path} does not list its validation scans; train the network again")
+    return checkpoint["val_scans"]
 
 
 def load_checkpoint(

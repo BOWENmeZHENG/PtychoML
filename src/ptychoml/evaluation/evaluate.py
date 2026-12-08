@@ -1,8 +1,8 @@
 """Compare standard and ML-augmented reconstruction by Poisson NLL on the scans held out from training.
 
-The held-out scans are the validation split of ``ptychoml.train.train``: ``val_fraction`` and ``seed`` come from the
-``train`` section of params.yaml. Each scan is reconstructed twice with the same seed, so the two runs are identical up
-to the iteration at which the network is applied.
+The held-out scans are the validation scans that ``ptychoml.train.train`` lists in the ``--ml-checkpoint``, so
+``data_dir`` has to be the processed folder the network was trained from. Each scan is reconstructed twice with the same
+seed, so the two runs are identical up to the iteration at which the network is applied.
 
 Writes ``nll.npz`` (the NLL of every scan and iteration for both models) and ``nll.png`` to ``--out-dir``, and a summary
 to ``--metrics``.
@@ -18,6 +18,7 @@ import torch
 from matplotlib.figure import Figure
 from tqdm import tqdm
 
+from ptychoml.cdtools_ext.tools import load_val_scans
 from ptychoml.recon.core import (
     MODELS,
     PROCESSED_DIR,
@@ -26,8 +27,6 @@ from ptychoml.recon.core import (
     iter_reconstruction,
     validate_recon_args,
 )
-from ptychoml.train.data import OBJECTS, split_by_source
-from ptychoml.train.train import load_params
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +34,12 @@ OUT_DIR = ROOT_DIR / "data/eval"
 METRICS_PATH = ROOT_DIR / "metrics/eval.json"
 
 
-def held_out_scans(data_dir: Path, val_fraction: float, seed: int) -> list[Path]:
-    """The simulated scans of ``data_dir`` that are in the validation split."""
-    with np.load(data_dir / OBJECTS) as f:
-        _, val_idx = split_by_source(f["source"], val_fraction, seed)
-    cxis = sorted((data_dir / "simulated").glob("*.cxi"))
-    return [cxis[i] for i in val_idx]
+def held_out_scans(data_dir: Path, checkpoint: Path) -> list[Path]:
+    """The simulated scans of ``data_dir`` that ``checkpoint`` lists as its validation scans."""
+    cxis = [data_dir / "simulated" / f"{name}.cxi" for name in load_val_scans(checkpoint)]
+    if missing := [cxi.name for cxi in cxis if not cxi.is_file()]:
+        raise FileNotFoundError(f"{data_dir} lacks {len(missing)} validation scans, e.g. {missing[0]}")
+    return cxis
 
 
 def nll_curve(cxi: Path, **kwargs) -> list[float]:
@@ -86,8 +85,7 @@ def main(argv: list[str] | None = None) -> None:
     validate_recon_args(parser, args)
 
     data_dir = args.data_dir if args.data_dir.exists() else PROCESSED_DIR / args.data_dir
-    params = load_params()
-    cxis = held_out_scans(data_dir, params["val_fraction"], params["seed"])[: args.limit]
+    cxis = held_out_scans(data_dir, args.ml_checkpoint)[: args.limit]
     logger.info("Evaluating %d held-out scans from %s", len(cxis), data_dir)
 
     curves = {name: [] for name in MODELS}

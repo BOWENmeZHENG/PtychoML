@@ -58,11 +58,27 @@ def test_summarize():
     }
 
 
-def test_evaluate_writes_curves_figure_and_summary(sim_dir, tmp_path, monkeypatch):
-    monkeypatch.setattr(evaluate, "held_out_scans", lambda *args: [sim_dir / "simulated" / "sim_00000.cxi"])
+def test_held_out_scans_come_from_the_checkpoint(sim_dir, tmp_path):
+    net = ComplexUNet(image_shape=(8, 8), depth=2, base_channels=4)
+    ckpt = tmp_path / "net.pt"
+
+    save_checkpoint(ckpt, net, scale=1.5, val_scans=["sim_00000"])
+    assert evaluate.held_out_scans(sim_dir, ckpt) == [sim_dir / "simulated" / "sim_00000.cxi"]
+
+    save_checkpoint(ckpt, net, scale=1.5, val_scans=["sim_00000", "sim_00001"])
+    with pytest.raises(FileNotFoundError, match="sim_00001"):
+        evaluate.held_out_scans(sim_dir, ckpt)
+
+    save_checkpoint(ckpt, net, scale=1.5)
+    with pytest.raises(ValueError, match="train the network again"):
+        evaluate.held_out_scans(sim_dir, ckpt)
+
+
+def test_evaluate_writes_curves_figure_and_summary(sim_dir, tmp_path):
     torch.manual_seed(0)
     ckpt = tmp_path / "net.pt"
-    save_checkpoint(ckpt, ComplexUNet(image_shape=(8, 8), depth=2, base_channels=4), scale=1.5)
+    net = ComplexUNet(image_shape=(8, 8), depth=2, base_channels=4)
+    save_checkpoint(ckpt, net, scale=1.5, val_scans=["sim_00000"])
     evaluate.main(
         [str(sim_dir), "--iterations", "3", "--batch-size", "10", "--obj-padding", str(PADDING)]
         + ["--ml-checkpoint", str(ckpt), "--ml-epochs", "2"]
