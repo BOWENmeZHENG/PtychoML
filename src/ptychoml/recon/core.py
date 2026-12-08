@@ -1,6 +1,7 @@
 """Shared pieces of the reconstruction command-line tools: models, defaults, the optimizer loop and state extraction."""
 
 import argparse
+import math
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import torch
 
 from ptychoml.cdtools_ext import MLAugmentedPtycho
 from ptychoml.cdtools_ext.tools import load_checkpoint
+from ptychoml.evaluation.metrics import PoissonNLLTracker
 
 __all__ = [
     "BS",
@@ -100,6 +102,9 @@ def iter_reconstruction(
     ``ml_epochs``, before that epoch is yielded. It is rebuilt for the shape of the (padded) object, with the trained
     weights. ``ml_checkpoint`` and ``ml_epochs`` are ignored by the standard model.
 
+    ``model.nll_history`` holds the Poisson NLL of every iteration so far (see ``ptychoml.evaluation.metrics``). The
+    network's effect on it shows from the iteration after the one it is applied at.
+
     The same model object is yielded every time, so copy whatever you need before advancing.
     """
     dataset = cdtools.datasets.Ptycho2DDataset.from_cxi(str(cxi))
@@ -113,8 +118,12 @@ def iter_reconstruction(
     if device:
         dataset.get_as(device=device)
         model.to(device=device)
+    model.loss = tracker = PoissonNLLTracker(model.loss)
+    model.nll_history = []
+    n_batches = math.ceil(len(dataset) / batch_size)
     # One Adam_optimize call for the whole run: calling it twice would reset the optimizer state.
     for epoch, _loss in enumerate(model.Adam_optimize(iterations, dataset, lr=lr, batch_size=batch_size), start=1):
+        model.nll_history.append(tracker.pop(n_batches))
         yield epoch, model
 
 

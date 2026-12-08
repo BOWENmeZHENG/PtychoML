@@ -236,7 +236,7 @@ def train(
 
         model.cpu()
         out.parent.mkdir(parents=True, exist_ok=True)
-        save_checkpoint(out, model, data.scale)
+        save_checkpoint(out, model, data.scale, val_scans=data.val_scans)
         mlflow.log_artifact(str(out))
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     metrics_path.write_text(json.dumps(results, indent=2) + "\n")

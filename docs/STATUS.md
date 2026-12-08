@@ -10,6 +10,6 @@ Data simulation, U-Net training and both standard and ML-augmented reconstructio
 | Reconstruction | Reconstructs single scans for inspection, or whole folders as training data, with [cdtools](https://github.com/cdtools-developers/cdtools) | Working |
 | Training | Trains a U-Net to map an early reconstruction to a later one, versioned with DVC and tracked with MLflow | Working |
 | ML-augmented reconstruction | Applies the U-Net after chosen iterations of the solver loop, for single scans or whole folders (`--model ml`) | Working |
-| Evaluation | Compares convergence with and without ML, using Poisson negative log-likelihood and iterations to convergence | Planned |
+| Evaluation | Compares convergence with and without ML on the scans held out from training, using Poisson negative log-likelihood | Working |
 
 The reconstruction and U-Net code has changed since the last recorded pipeline run, so `dvc status` reports `generate_train_data` and `train` as out of date.

@@ -1,13 +1,15 @@
 """Reconstruct one .cxi scan with a cdtools model to inspect the result (for training data, use ptychoml.recon.batch).
 
-Saves the cdtools .h5 and amplitude/phase PNGs, plus a summary figure with the loss curve and, for simulated scans, the
-ground truth next to the reconstruction. Use ``--snapshot-at`` to also save earlier iterations of the same run.
+Saves the cdtools .h5 (with the Poisson NLL of every iteration as ``nll_history``) and amplitude/phase PNGs, plus a
+summary figure with the loss and NLL curves and, for simulated scans, the ground truth next to the reconstruction. Use
+``--snapshot-at`` to also save earlier iterations of the same run.
 """
 
 import argparse
 import logging
 from pathlib import Path
 
+import h5py
 import matplotlib
 import numpy as np
 
@@ -28,15 +30,17 @@ SINGLE_DIR = OUT_DIR / "single_recon"  # keeps these inspection runs apart from 
 
 
 def save_results(model, h5_path, obj_padding, plt):
-    """Save the model to h5_path, plus object amplitude and phase PNGs next to it."""
+    """Save the model and its Poisson NLL per iteration to h5_path, plus object amplitude and phase PNGs next to it."""
     model.save_to_h5(h5_path)
+    with h5py.File(h5_path, "a") as f:
+        f["nll_history"] = np.array(model.nll_history)  # cdtools saves only its own loss_history
     obj = footprint_object(model, obj_padding)
     for name, image, cmap in (("amplitude", np.abs(obj), "viridis"), ("phase", np.angle(obj), "twilight")):
         plt.imsave(h5_path.with_name(f"{h5_path.stem}_obj_{name}.png"), image, cmap=cmap)
 
 
 def save_summary(model, cxi, png_path, obj_padding, plt):
-    """Save a figure of the reconstruction (and ground truth, if the scan has one) above the loss curve."""
+    """Save a figure of the reconstruction (and ground truth, if the scan has one) above the loss and NLL curves."""
     views = [("reconstruction", footprint_object(model, obj_padding))]
     gt = load_ground_truth(cxi)
     if gt is not None:
@@ -52,9 +56,13 @@ def save_summary(model, cxi, png_path, obj_padding, plt):
             fig.colorbar(ax.imshow(image, cmap=cmap), ax=ax, shrink=0.8)
             ax.set_title(f"{title} {name}")
             ax.axis("off")
-    loss_ax = fig.add_subplot(grid[-1, :])
-    loss_ax.semilogy(model.loss_history)
+    iterations = np.arange(1, len(model.nll_history) + 1)
+    loss_ax = fig.add_subplot(grid[-1, 0])
+    loss_ax.semilogy(iterations, model.loss_history)
     loss_ax.set(xlabel="iteration", ylabel="loss", title="loss")
+    nll_ax = fig.add_subplot(grid[-1, 1])
+    nll_ax.plot(iterations, model.nll_history)  # linear scale: the NLL can be negative
+    nll_ax.set(xlabel="iteration", ylabel="Poisson NLL", title="Poisson NLL")
     fig.savefig(png_path)
 
 

@@ -41,6 +41,11 @@ def snapshot_positions(meta: dict, input_iter: int, target_iter: int) -> tuple[i
     return iterations.index(input_iter), iterations.index(target_iter)
 
 
+def recon_files(recon_dir: Path) -> list[tuple[int, Path]]:
+    """The (scan index, path) of every ``recon_<i>.npy`` in ``recon_dir``, by index. This is the order of the pairs."""
+    return sorted((int(m[1]), p) for p in recon_dir.iterdir() if (m := RECON_FILE.fullmatch(p.name)))
+
+
 def load_pairs(
     recon_dir: str | Path, input_iter: int, target_iter: int, processed_dir: str | Path | None = None
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -62,7 +67,7 @@ def load_pairs(
     with np.load(processed_dir / OBJECTS) as f:
         all_sources = f["source"]
 
-    files = sorted((int(m[1]), p) for p in recon_dir.iterdir() if (m := RECON_FILE.fullmatch(p.name)))
+    files = recon_files(recon_dir)
     if not files:
         raise FileNotFoundError(f"no recon_*.npy files in {recon_dir}")
     indices = np.array([i for i, _ in files])
@@ -104,6 +109,7 @@ class TrainingData:
     """Train and validation sets of (input, target) tensors of shape (2, H, W), and the scale used on them.
 
     ``scale`` divides both inputs and targets. ``train_idx`` and ``val_idx`` index the pairs in ``recon_dir`` order.
+    ``val_scans`` names the simulated scans of the validation pairs, e.g. ``sim_00006``.
     """
 
     train: TensorDataset
@@ -112,6 +118,7 @@ class TrainingData:
     image_shape: tuple[int, int]
     train_idx: np.ndarray
     val_idx: np.ndarray
+    val_scans: list[str]
 
 
 def load_training_data(
@@ -130,6 +137,7 @@ def load_training_data(
     train_idx, val_idx = split_by_source(source, val_fraction, seed)
     scale = compute_scale(x[train_idx])
     x_t, y_t = to_tensor(x, scale), to_tensor(y, scale)
+    files = recon_files(Path(recon_dir))
     return TrainingData(
         train=TensorDataset(x_t[train_idx], y_t[train_idx]),
         val=TensorDataset(x_t[val_idx], y_t[val_idx]),
@@ -137,4 +145,5 @@ def load_training_data(
         image_shape=(x.shape[1], x.shape[2]),
         train_idx=train_idx,
         val_idx=val_idx,
+        val_scans=[files[i][1].stem.replace("recon_", "sim_") for i in val_idx],
     )
