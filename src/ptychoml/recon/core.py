@@ -41,8 +41,8 @@ MODELS = {
     "ml": MLAugmentedPtycho,
 }
 ITERATIONS = 100
-LR = 0.01
-BS = 50
+LR = 0.002
+BS = 5
 OBJ_PADDING = 20
 ML_CHECKPOINT = ROOT_DIR / "models/tunet.pt"  # written by ptychoml.train.train
 ML_EPOCHS = [5]  # the network maps iteration 5 to iteration 100 (params.yaml, train.input_iter)
