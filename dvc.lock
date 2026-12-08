@@ -56,8 +56,8 @@ stages:
       size: 5914
     - path: src/ptychoml/recon/core.py
       hash: md5
-      md5: 41f1a2c613f58853c303d1a20b4b3145
-      size: 5808
+      md5: cdd13ab36361ae587167dbc5ad647fe5
+      size: 6274
     params:
       params.yaml:
         recon.batch_size: 50
