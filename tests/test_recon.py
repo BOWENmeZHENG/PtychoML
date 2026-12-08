@@ -1,5 +1,6 @@
 import json
 
+import h5py
 import numpy as np
 import pytest
 import torch
@@ -134,6 +135,9 @@ class TestSingle:
         names = {p.name for p in tmp_path.iterdir()}
         assert {"final.h5", "final_obj_amplitude.png", "final_obj_phase.png", "final_summary.png"} <= names
         assert {"sim_00000_standard_iter_2.h5", "sim_00000_standard_iter_2_obj_phase.png"} <= names
+        for path, iterations in ((out, ITERATIONS), (tmp_path / "sim_00000_standard_iter_2.h5", 2)):
+            with h5py.File(path) as f:
+                assert f["nll_history"].shape == (iterations,)
 
     def test_ml_model_saves_results(self, cxi, tmp_path, ml_ckpt):
         out = tmp_path / "final.h5"
