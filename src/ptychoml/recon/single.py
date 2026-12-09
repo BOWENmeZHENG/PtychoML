@@ -6,6 +6,7 @@ summary figure with the loss and NLL curves and, for simulated scans, the ground
 """
 
 import argparse
+import hashlib
 import logging
 from pathlib import Path
 
@@ -29,17 +30,36 @@ CXI = ROOT_DIR / "data/toy/AuBalls_700ms_30nmStep_3_6SS_filter.cxi"
 SINGLE_DIR = OUT_DIR / "single_recon"  # keeps these inspection runs apart from the batch training data
 
 
+def checkpoint_tag(checkpoint: Path) -> str:
+    """Name a network checkpoint by its folder, file name and a short hash of its weights.
+
+    The hash tells apart checkpoints that share a folder name and file name, such as the ``tunet.pt`` of different
+    MLflow runs (``mlruns/1/<run>/artifacts/tunet.pt``), and gives copies of the same weights the same name.
+    """
+    checkpoint = checkpoint.resolve()
+    digest = hashlib.md5(checkpoint.read_bytes()).hexdigest()[:6]
+    return f"{checkpoint.parent.name}-{checkpoint.stem}-{digest}"
+
+
+def scan_tag(cxi: Path) -> str:
+    """Name a scan by its file name and, for a simulated scan, the processed-data folder it comes from.
+
+    Scans of different datasets, e.g. ``step4`` and ``step8``, share file names such as ``sim_00132``.
+    """
+    cxi = cxi.resolve()
+    return f"{cxi.stem}_{cxi.parent.parent.name}" if cxi.parent.name == "simulated" else cxi.stem
+
+
 def run_name(args):
     """Name a run by its scan, model and settings, so that runs with different settings do not collide.
 
     The number of iterations is left out because it is part of each file name.
     """
-    parts = [args.cxi.stem, args.model, f"lr{args.lr}", f"batch-size{args.batch_size}"]
+    parts = [scan_tag(args.cxi), args.model, f"lr{args.lr}", f"batch-size{args.batch_size}"]
     parts.append(f"obj-padding{args.obj_padding}")
     if args.model == "ml":  # the standard model ignores these
-        checkpoint = args.ml_checkpoint.resolve()
         parts.append(f"ml-epochs{'-'.join(map(str, args.ml_epochs))}")
-        parts.append(f"ml-checkpoint-{checkpoint.parent.name}-{checkpoint.stem}")
+        parts.append(f"ml-checkpoint-{checkpoint_tag(args.ml_checkpoint)}")
     return "_".join(parts)
 
 
