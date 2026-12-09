@@ -17,7 +17,7 @@ This project shares only its idea with my first-author paper, [*Machine-learning
 
 ## Pipeline
 
-Three DVC stages, defined in [`dvc.yaml`](dvc.yaml), train the network: `process_raw`, `generate_train_data` and `train`. The trained network is then applied at inference.
+Three DVC stages train the network: `process_raw`, `generate_train_data` and `train`. The trained network is then applied at inference.
 
 ### Simulate scans
 
@@ -67,13 +67,7 @@ Settings are in [`params.yaml`](params.yaml). Edit them there, so that DVC track
 uv run dvc repro   # run out-of-date stages
 ```
 
-Each trained network gets its own folder under `models/`, named after the training data and every `train` setting, so networks trained with different settings sit side by side and nothing is overwritten:
-
-```
-models/BBBC002_m4_N200_step4_seed123_standard_iter_100_in5_tgt100_val0.2_seed0_ep100_bs8_lr0.001_pat20_depth3_ch16_gr2_hr1/tunet.pt
-```
-
-Read it as the data (`BBBC002_..._iter_100`), then `in`/`tgt` (input and target iteration), `val` (validation fraction), `seed`, `ep` (epochs), `bs` (batch size), `lr`, `pat` (patience), `depth`, `ch` (base channels), `gr` (growth rate) and `hr` (hidden rate). The MLflow run has the same name and a `checkpoint` tag with the path, so a run in the MLflow UI leads straight to its weights. List them with `ls -t models/`. The final numbers of each training go to `metrics/<same folder name>/train.json`, and `ptychoml.evaluation.evaluate` writes its summary next to them as `eval_<data and settings>.json`, so a network and its results pair up. Compare setups with `uv run dvc metrics show`.
+Each trained network gets its own folder under `models/`.
 
 ## Reconstruct new scans
 
@@ -83,15 +77,15 @@ Read it as the data (`BBBC002_..._iter_100`), then `in`/`tgt` (input and target 
 # with the trained U-Net applied to the object after iteration 5
 uv run python -m ptychoml.recon.single \
     --cxi path/to/scan.cxi \
-    --model ml --ml-checkpoint models/<model folder>/tunet.pt --ml-epochs 5 --iterations 100 --snapshot-at 5 6 20
+    --model ml --ml-checkpoint models/<model folder>/tunet.pt --ml-epochs 5 --iterations 100 --snapshot-at 5 10 20 50
 
 # standard cdtools reconstruction of the same scan, for comparison
 uv run python -m ptychoml.recon.single \
     --cxi path/to/scan.cxi \
-    --model standard --iterations 100 --snapshot-at 5 6 20
+    --model standard --iterations 100 --snapshot-at 5 10 20 50
 ```
 
-It saves the cdtools `.h5` (with the Poisson NLL of every iteration as `nll_history`), amplitude and phase PNGs, and a summary figure with the loss and NLL curves under `data/recon/single_recon/`. Each run's folder is named after the scan (for a simulated scan, with its dataset folder, since `step4` and `step8` both have a `sim_00132`), the model and the settings (e.g. `sim_00132_BBBC002_m4_N200_step8_seed123_standard_lr0.002_batch-size5_obj-padding20`), so runs with different data or settings are kept apart. An `ml` run's name also ends with its checkpoint and a short hash of the weights. `--model ml` needs `--ml-checkpoint`, the `tunet.pt` of one of the trained networks under `models/` (see above); without it the error lists the ones it finds. `--ml-epochs` takes several iterations, e.g. `--ml-epochs 5 10 20`. The network is applied before the iteration is saved, so the iteration 5 snapshot of the `ml` run already includes it. Run `--help` for all options.
+It saves the cdtools `.h5` (with the Poisson NLL of every iteration as `nll_history`), amplitude and phase PNGs, and a summary figure with the loss and NLL curves under `data/recon/single_recon/`.
 
 ## Engineering
 
