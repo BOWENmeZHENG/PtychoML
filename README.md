@@ -41,7 +41,11 @@ A new scan is reconstructed as usual for 5 iterations, the trained U-Net updates
 
 Here *I<sub>k</sub>* and *I<sub>k</sub>*<sup>exp</sup> are the predicted and measured diffraction intensities. Lower is better, and no ground-truth object is needed.
 
-![Placeholder for the inference figure: Poisson NLL of standard and ML-augmented reconstruction](docs/images/inference_placeholder.svg)
+The figure compares the two on `sim_00128` and `sim_00171`, simulated scans from the validation set, which the network did not train on. After the U-Net step, the NLL of the ML-augmented run drops faster than that of the standard run, and the two are about level from iteration 20 on.
+
+![Standard and ML-augmented reconstructions of two scans next to the ground truth, in amplitude and phase, each scan next to its Poisson NLL curves](docs/images/inference.png)
+
+*Amplitude and phase after 5 and 10 iterations, next to the Poisson NLL of the first 25 iterations. The diagonal gradient in the reconstructed phase images is a linear phase ramp, which ptychography cannot determine when the probe is also reconstructed. Made with [`scripts/make_readme_inference.py`](scripts/make_readme_inference.py).*
 
 ## Setup
 
@@ -63,6 +67,14 @@ Settings are in [`params.yaml`](params.yaml). Edit them there, so that DVC track
 uv run dvc repro   # run out-of-date stages
 ```
 
+Each trained network gets its own folder under `models/`, named after the training data and every `train` setting, so networks trained with different settings sit side by side and nothing is overwritten:
+
+```
+models/BBBC002_m4_N200_step4_seed123_standard_iter_100_in5_tgt100_val0.2_seed0_ep100_bs8_lr0.001_pat20_depth3_ch16_gr2_hr1/tunet.pt
+```
+
+Read it as the data (`BBBC002_..._iter_100`), then `in`/`tgt` (input and target iteration), `val` (validation fraction), `seed`, `ep` (epochs), `bs` (batch size), `lr`, `pat` (patience), `depth`, `ch` (base channels), `gr` (growth rate) and `hr` (hidden rate). The MLflow run has the same name and a `checkpoint` tag with the path, so a run in the MLflow UI leads straight to its weights. List them with `ls -t models/`. The final numbers of each training go to `metrics/<same folder name>/train.json`, and `ptychoml.evaluation.evaluate` writes its summary next to them as `eval_<data and settings>.json`, so a network and its results pair up. Compare setups with `uv run dvc metrics show`.
+
 ## Reconstruct new scans
 
 `ptychoml.recon.single` reconstructs one `.cxi` scan:
@@ -71,7 +83,7 @@ uv run dvc repro   # run out-of-date stages
 # with the trained U-Net applied to the object after iteration 5
 uv run python -m ptychoml.recon.single \
     --cxi path/to/scan.cxi \
-    --model ml --ml-checkpoint models/tunet.pt --ml-epochs 5 --iterations 100 --snapshot-at 5 6 20
+    --model ml --ml-checkpoint models/<model folder>/tunet.pt --ml-epochs 5 --iterations 100 --snapshot-at 5 6 20
 
 # standard cdtools reconstruction of the same scan, for comparison
 uv run python -m ptychoml.recon.single \
@@ -79,7 +91,7 @@ uv run python -m ptychoml.recon.single \
     --model standard --iterations 100 --snapshot-at 5 6 20
 ```
 
-It saves the cdtools `.h5` (with the Poisson NLL of every iteration as `nll_history`), amplitude and phase PNGs, and a summary figure with the loss and NLL curves under `data/recon/single_recon/`. Each run's folder is named after the scan, the model and the settings (e.g. `sim_00132_standard_lr0.01_batch-size50_obj-padding20`), so runs with different settings are kept apart. `--model ml` needs the trained network, which the `train` stage writes to `models/tunet.pt`. `--ml-epochs` takes several iterations, e.g. `--ml-epochs 5 10 20`. The network is applied before the iteration is saved, so the iteration 5 snapshot of the `ml` run already includes it. Run `--help` for all options.
+It saves the cdtools `.h5` (with the Poisson NLL of every iteration as `nll_history`), amplitude and phase PNGs, and a summary figure with the loss and NLL curves under `data/recon/single_recon/`. Each run's folder is named after the scan (for a simulated scan, with its dataset folder, since `step4` and `step8` both have a `sim_00132`), the model and the settings (e.g. `sim_00132_BBBC002_m4_N200_step8_seed123_standard_lr0.002_batch-size5_obj-padding20`), so runs with different data or settings are kept apart. An `ml` run's name also ends with its checkpoint and a short hash of the weights. `--model ml` needs `--ml-checkpoint`, the `tunet.pt` of one of the trained networks under `models/` (see above); without it the error lists the ones it finds. `--ml-epochs` takes several iterations, e.g. `--ml-epochs 5 10 20`. The network is applied before the iteration is saved, so the iteration 5 snapshot of the `ml` run already includes it. Run `--help` for all options.
 
 ## Engineering
 
