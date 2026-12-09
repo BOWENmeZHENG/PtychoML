@@ -3,7 +3,7 @@ from pathlib import Path
 
 import yaml
 
-from ptychoml.train.train import ROOT_DIR, checkpoint_path, load_params, model_name
+from ptychoml.train.train import ROOT_DIR, checkpoint_path, load_params, metrics_path_for, model_name
 
 PARAMS = load_params()
 
@@ -41,3 +41,12 @@ def test_dvc_stage_declares_the_checkpoint_that_train_writes():
         Path(render(dep)) for dep in stage["deps"] if isinstance(dep, str) and dep.startswith("data/recon/training/")
     )
     assert declared == [checkpoint_path(recon_dir, PARAMS).relative_to(ROOT_DIR).as_posix()]
+    metrics = [render(next(iter(entry))) for entry in stage["metrics"]]  # each entry is {path: {cache: false}}
+    assert metrics == [metrics_path_for(recon_dir, PARAMS).relative_to(ROOT_DIR).as_posix()]
+
+
+def test_metrics_go_in_a_folder_named_like_the_network(tmp_path):
+    recon = Path("BBBC002_iter_100")
+    metrics = metrics_path_for(recon, PARAMS, tmp_path)
+    assert metrics.name == "train.json"
+    assert metrics.parent.name == checkpoint_path(recon, PARAMS).parent.name
