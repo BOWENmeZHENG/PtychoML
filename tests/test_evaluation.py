@@ -1,3 +1,4 @@
+import argparse
 import json
 
 import numpy as np
@@ -90,3 +91,13 @@ def test_evaluate_writes_curves_figure_and_summary(sim_dir, tmp_path):
     assert curves["standard"][0, 2] != curves["ml"][0, 2]
     assert (tmp_path / "eval" / "nll.png").exists()
     assert json.loads((tmp_path / "eval.json").read_text())["scans"] == 1
+
+
+def test_default_metrics_file_is_named_after_the_network_and_the_settings(tmp_path):
+    args = argparse.Namespace(
+        ml_checkpoint=tmp_path / "net_folder" / "tunet.pt", iterations=100, lr=0.002, batch_size=5, obj_padding=20
+    )
+    args.ml_epochs = [5, 10]
+    path = evaluate.metrics_path_for(args, tmp_path / "step8_data")
+    assert path.parent.name == "net_folder"
+    assert path.name == "eval_step8_data_iter100_lr0.002_batch-size5_obj-padding20_ml-epochs5-10.json"

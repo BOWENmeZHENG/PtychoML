@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500">
-  <rect x="4" y="4" width="1192" height="492" fill="#f2f2f2" stroke="#888888" stroke-width="4" stroke-dasharray="16 12"/>
-  <text x="600" y="240" font-family="sans-serif" font-size="44" fill="#444444" text-anchor="middle">Placeholder: inference figure</text>
-  <text x="600" y="300" font-family="sans-serif" font-size="30" fill="#666666" text-anchor="middle">Poisson NLL, standard vs. ML-augmented reconstruction</text>
-</svg>

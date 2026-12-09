@@ -1,8 +1,8 @@
 # Project status
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
-Data simulation, U-Net training and both standard and ML-augmented reconstruction work today. Measuring the speedup is still to do.
+The whole pipeline works, from data simulation to evaluation, and a first measurement shows that the U-Net step speeds up the early iterations.
 
 | Component | What it does | Status |
 | --- | --- | --- |
@@ -11,5 +11,3 @@ Data simulation, U-Net training and both standard and ML-augmented reconstructio
 | Training | Trains a U-Net to map an early reconstruction to a later one, versioned with DVC and tracked with MLflow | Working |
 | ML-augmented reconstruction | Applies the U-Net after chosen iterations of the solver loop, for single scans or whole folders (`--model ml`) | Working |
 | Evaluation | Compares convergence with and without ML on the scans held out from training, using Poisson negative log-likelihood | Working |
-
-The reconstruction and U-Net code has changed since the last recorded pipeline run, so `dvc status` reports `generate_train_data` and `train` as out of date.

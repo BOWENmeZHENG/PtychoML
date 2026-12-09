@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import h5py
 import numpy as np
@@ -55,6 +56,10 @@ class TestCore:
         assert np.array_equal(ml_objs[1], standard_objs[1])  # nothing before the epoch
         assert not np.array_equal(ml_objs[2], standard_objs[2])  # the epoch is yielded after the network was applied
         assert not hasattr(standard, "ml_applied")
+
+    def test_ml_model_without_a_checkpoint_is_an_error(self, cxi):
+        with pytest.raises(ValueError, match="ml_checkpoint"):
+            list(iter_reconstruction(cxi, "ml", **RECON_KWARGS))
 
     def test_standard_model_ignores_the_ml_options(self, cxi, tmp_path):
         epochs = [e for e, _ in iter_reconstruction(cxi, ml_checkpoint=tmp_path / "missing.pt", **RECON_KWARGS)]
@@ -125,6 +130,10 @@ class TestBatch:
         with pytest.raises(SystemExit):
             self.run(sim_dir, tmp_path, "--model", "ml", "--ml-checkpoint", str(tmp_path / "missing.pt"))
 
+    def test_ml_model_needs_a_checkpoint_to_be_named(self, sim_dir, tmp_path):
+        with pytest.raises(SystemExit):
+            self.run(sim_dir, tmp_path, "--model", "ml")
+
 
 class TestSingle:
     def test_saves_final_and_snapshot_results(self, cxi, tmp_path):
@@ -138,6 +147,34 @@ class TestSingle:
         for path, iterations in ((out, ITERATIONS), (tmp_path / "sim_00000_standard_iter_2.h5", 2)):
             with h5py.File(path) as f:
                 assert f["nll_history"].shape == (iterations,)
+
+    def test_runs_with_different_settings_get_their_own_folders(self, cxi, tmp_path, monkeypatch):
+        monkeypatch.setattr(single, "SINGLE_DIR", tmp_path / "out")
+        for lr in ("0.01", "0.02"):  # the default, then a changed value
+            single.main(["--cxi", str(cxi), "--iterations", "1", "--lr", lr])
+        folders = {p.name for p in (tmp_path / "out").iterdir()}
+        data = cxi.parent.parent.name  # simulated scans are named after their dataset too
+        assert folders == {f"sim_00000_{data}_standard_lr{lr}_batch-size5_obj-padding20" for lr in ("0.01", "0.02")}
+
+    def test_same_scan_name_in_different_datasets_gets_its_own_folders(self, cxi, tmp_path, monkeypatch):
+        monkeypatch.setattr(single, "SINGLE_DIR", tmp_path / "out")
+        other = tmp_path / "other_dataset" / "simulated" / cxi.name
+        other.parent.mkdir(parents=True)
+        shutil.copy(cxi, other)
+        for path in (cxi, other):
+            single.main(["--cxi", str(path), "--iterations", "1"] + CLI_ARGS)
+        assert len(list((tmp_path / "out").iterdir())) == 2
+
+    def test_different_networks_with_the_same_file_name_get_their_own_folders(self, cxi, tmp_path, monkeypatch):
+        monkeypatch.setattr(single, "SINGLE_DIR", tmp_path / "out")
+        for name in ("a", "b"):  # the same folder name and file name, as for MLflow's artifacts/tunet.pt
+            torch.manual_seed(ord(name))
+            path = tmp_path / name / "artifacts" / "tunet.pt"
+            path.parent.mkdir(parents=True)
+            save_checkpoint(path, ComplexUNet(image_shape=(8, 8), depth=2, base_channels=4), scale=1.5)
+            args = ["--cxi", str(cxi), "--model", "ml", "--ml-checkpoint", str(path), "--ml-epochs", "2"]
+            single.main(args + ["--iterations", str(ITERATIONS)] + CLI_ARGS)
+        assert len(list((tmp_path / "out").iterdir())) == 2
 
     def test_ml_model_saves_results(self, cxi, tmp_path, ml_ckpt):
         out = tmp_path / "final.h5"

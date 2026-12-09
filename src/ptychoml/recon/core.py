@@ -19,7 +19,6 @@ __all__ = [
     "GT_OBJ",
     "ITERATIONS",
     "LR",
-    "ML_CHECKPOINT",
     "ML_EPOCHS",
     "MODELS",
     "OBJ_PADDING",
@@ -41,11 +40,11 @@ MODELS = {
     "ml": MLAugmentedPtycho,
 }
 ITERATIONS = 100
-LR = 0.01
-BS = 50
+LR = 0.002
+BS = 5
 OBJ_PADDING = 20
-ML_CHECKPOINT = ROOT_DIR / "models/tunet.pt"  # written by ptychoml.train.train
 ML_EPOCHS = [5]  # the network maps iteration 5 to iteration 100 (params.yaml, train.input_iter)
+MODELS_DIR = ROOT_DIR / "models"  # one folder per trained network, written by ptychoml.train.train
 GT_OBJ = "entry_1/image_1/data"  # ground-truth object written by ptychoml.data.simulate
 
 
@@ -62,8 +61,9 @@ def add_recon_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--ml-checkpoint",
         type=Path,
-        default=ML_CHECKPOINT,
-        help="Network checkpoint from ptychoml.train.train, used by --model ml",
+        default=None,
+        help="Network checkpoint from ptychoml.train.train, e.g. models/<data and settings>/tunet.pt. "
+        "Required by --model ml",
     )
     parser.add_argument(
         "--ml-epochs",
@@ -75,12 +75,20 @@ def add_recon_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def available_checkpoints() -> str:
+    """The trained networks under models/, newest first, as text for an error message."""
+    found = sorted(MODELS_DIR.glob("*/*.pt"), key=lambda path: path.stat().st_mtime, reverse=True)
+    return "\n  ".join(["found:", *(str(p.relative_to(ROOT_DIR)) for p in found)]) if found else "train a network first"
+
+
 def validate_recon_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Exit with a usage error if ``--model ml`` was given without a checkpoint or with epochs outside the run."""
     if args.model != "ml":
         return
+    if args.ml_checkpoint is None:
+        parser.error(f"--model ml needs --ml-checkpoint, one of the trained networks: {available_checkpoints()}")
     if not args.ml_checkpoint.is_file():
-        parser.error(f"--ml-checkpoint {args.ml_checkpoint} does not exist; train a network first")
+        parser.error(f"--ml-checkpoint {args.ml_checkpoint} does not exist; {available_checkpoints()}")
     if any(not 1 <= n <= args.iterations for n in args.ml_epochs):
         parser.error(f"--ml-epochs values must be between 1 and --iterations ({args.iterations})")
 
@@ -93,7 +101,7 @@ def iter_reconstruction(
     batch_size: int = BS,
     obj_padding: int = OBJ_PADDING,
     device: str | None = None,
-    ml_checkpoint: str | Path = ML_CHECKPOINT,
+    ml_checkpoint: str | Path | None = None,
     ml_epochs: list[int] | tuple[int, ...] = ML_EPOCHS,
 ) -> Iterator[tuple[int, cdtools.models.CDIModel]]:
     """Reconstruct ``cxi`` and yield ``(epoch, model)`` after each iteration, with epochs counted from 1.
@@ -110,6 +118,8 @@ def iter_reconstruction(
     dataset = cdtools.datasets.Ptycho2DDataset.from_cxi(str(cxi))
     model = MODELS[model_name].from_dataset(dataset, obj_padding=obj_padding)
     if model_name == "ml":
+        if ml_checkpoint is None:
+            raise ValueError("model_name='ml' needs ml_checkpoint, a network saved by ptychoml.train.train")
         # Building the network draws random initial weights. Without this, the batch order of the run would differ
         # from the standard model's with the same seed, and the two could not be compared before the network is applied.
         with torch.random.fork_rng(devices=[]):

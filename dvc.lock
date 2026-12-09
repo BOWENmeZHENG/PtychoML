@@ -2,7 +2,7 @@ schema: '2.0'
 stages:
   process_raw:
     cmd: python -m ptychoml.data.prepare --save-dir 
-      data/processed/BBBC002_m4_N200_step8_seed123
+      data/processed/BBBC002_m4_N200_step4_seed123
     deps:
     - path: data/raw
       hash: md5
@@ -26,24 +26,24 @@ stages:
         prepare.crop_size: 200
         prepare.crops_per_image: 4
         prepare.seed: 123
-        prepare.step: 8
+        prepare.step: 4
     outs:
-    - path: data/processed/BBBC002_m4_N200_step8_seed123
+    - path: data/processed/BBBC002_m4_N200_step4_seed123
       hash: md5
-      md5: a8226aaafbbcd1468b125284cec481bc.dir
-      size: 1312145721
+      md5: 856ade7493a606bc33860f9c78a06c51.dir
+      size: 4583575171
       nfiles: 183
   generate_train_data:
     cmd: python -m ptychoml.recon.batch 
-      data/processed/BBBC002_m4_N200_step8_seed123 --out-dir 
-      data/recon/training/BBBC002_m4_N200_step8_seed123_standard_iter_100 
-      --model standard --iterations 100 --lr 0.01 --batch-size 50 --obj-padding 
+      data/processed/BBBC002_m4_N200_step4_seed123 --out-dir 
+      data/recon/training/BBBC002_m4_N200_step4_seed123_standard_iter_100 
+      --model standard --iterations 100 --lr 0.002 --batch-size 5 --obj-padding 
       20 --snapshot-at 5
     deps:
-    - path: data/processed/BBBC002_m4_N200_step8_seed123
+    - path: data/processed/BBBC002_m4_N200_step4_seed123
       hash: md5
-      md5: a8226aaafbbcd1468b125284cec481bc.dir
-      size: 1312145721
+      md5: 856ade7493a606bc33860f9c78a06c51.dir
+      size: 4583575171
       nfiles: 183
     - path: src/ptychoml/cdtools_ext
       hash: md5
@@ -56,35 +56,34 @@ stages:
       size: 5914
     - path: src/ptychoml/recon/core.py
       hash: md5
-      md5: cdd13ab36361ae587167dbc5ad647fe5
-      size: 6274
+      md5: b03d98e163fbc4f17cc1e9164c1b31ce
+      size: 6963
     params:
       params.yaml:
-        recon.batch_size: 50
+        recon.batch_size: 5
         recon.iterations: 100
-        recon.lr: 0.01
+        recon.lr: 0.002
         recon.model: standard
         recon.obj_padding: 20
         recon.snapshot_at: '5'
     outs:
-    - path: data/recon/training/BBBC002_m4_N200_step8_seed123_standard_iter_100
+    - path: data/recon/training/BBBC002_m4_N200_step4_seed123_standard_iter_100
       hash: md5
-      md5: 2cc2d87e5736337bb532f09880f10576.dir
-      size: 179877933
+      md5: 18ca1888ab26112b8157bab6cedcbb2d.dir
+      size: 167960348
       nfiles: 906
   train:
     cmd: python -m ptychoml.train.train 
-      data/recon/training/BBBC002_m4_N200_step8_seed123_standard_iter_100 --out 
-      models/tunet.pt --metrics metrics/train.json
+      data/recon/training/BBBC002_m4_N200_step4_seed123_standard_iter_100
     deps:
-    - path: data/processed/BBBC002_m4_N200_step8_seed123/objects.npz
+    - path: data/processed/BBBC002_m4_N200_step4_seed123/objects.npz
       hash: md5
       md5: 328c5fc80b968b16ed0c282d86e87df0
       size: 3335336
-    - path: data/recon/training/BBBC002_m4_N200_step8_seed123_standard_iter_100
+    - path: data/recon/training/BBBC002_m4_N200_step4_seed123_standard_iter_100
       hash: md5
-      md5: 2cc2d87e5736337bb532f09880f10576.dir
-      size: 179877933
+      md5: 18ca1888ab26112b8157bab6cedcbb2d.dir
+      size: 167960348
       nfiles: 906
     - path: src/ptychoml/cdtools_ext/tools.py
       hash: md5
@@ -92,8 +91,8 @@ stages:
       size: 4051
     - path: src/ptychoml/train
       hash: md5
-      md5: b0d23085486bd21aa49a48b77404573a.dir
-      size: 18851
+      md5: 260923e70b3b22b368f1893244b07e76.dir
+      size: 21050
       nfiles: 3
     params:
       params.yaml:
@@ -111,11 +110,13 @@ stages:
           growth_rate: 2
           hidden_rate: 1
     outs:
-    - path: metrics/train.json
+    - path: 
+        metrics/BBBC002_m4_N200_step4_seed123_standard_iter_100_in5_tgt100_val0.2_seed0_ep100_bs8_lr0.001_pat20_depth3_ch16_gr2_hr1/train.json
       hash: md5
-      md5: 35ff2f21a48a468b083c094a0f241358
+      md5: 28faa31f2dcfb1234c16518268f4c882
       size: 199
-    - path: models/tunet.pt
+    - path: 
+        models/BBBC002_m4_N200_step4_seed123_standard_iter_100_in5_tgt100_val0.2_seed0_ep100_bs8_lr0.001_pat20_depth3_ch16_gr2_hr1/tunet.pt
       hash: md5
-      md5: 005d4be98ab3b4b0bc1efa36390d9c28
+      md5: a09da593abf91db10cc3bf8075cf8cab
       size: 494043

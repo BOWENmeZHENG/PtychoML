@@ -31,7 +31,24 @@ from ptychoml.recon.core import (
 logger = logging.getLogger(__name__)
 
 OUT_DIR = ROOT_DIR / "data/eval"
-METRICS_PATH = ROOT_DIR / "metrics/eval.json"
+METRICS_DIR = ROOT_DIR / "metrics"
+
+
+def metrics_path_for(args: argparse.Namespace, data_dir: Path) -> Path:
+    """Default summary file: ``metrics/<network folder>/eval_<data and settings>.json``.
+
+    The folder is the one of the checkpoint (a ``models/<name>/tunet.pt`` shares its name with the folder of its
+    training metrics). The file name has what else changes the result: the scans' data and the reconstruction settings.
+    """
+    settings = [
+        data_dir.name,
+        f"iter{args.iterations}",
+        f"lr{args.lr}",
+        f"batch-size{args.batch_size}",
+        f"obj-padding{args.obj_padding}",
+        f"ml-epochs{'-'.join(map(str, args.ml_epochs))}",
+    ]
+    return METRICS_DIR / args.ml_checkpoint.resolve().parent.name / f"eval_{'_'.join(settings)}.json"
 
 
 def held_out_scans(data_dir: Path, checkpoint: Path) -> list[Path]:
@@ -78,13 +95,19 @@ def main(argv: list[str] | None = None) -> None:
     add_recon_args(parser)
     parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N held-out scans")
     parser.add_argument("--out-dir", type=Path, default=OUT_DIR, help="Folder for the curves and the figure")
-    parser.add_argument("--metrics", type=Path, default=METRICS_PATH, help="Where to write the summary JSON")
+    parser.add_argument(
+        "--metrics",
+        type=Path,
+        default=None,
+        help="Where to write the summary JSON (default: metrics/<network folder>/eval_<data and settings>.json)",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args.model = "ml"  # both models are run, so check the ML options whatever --model says
     validate_recon_args(parser, args)
 
     data_dir = args.data_dir if args.data_dir.exists() else PROCESSED_DIR / args.data_dir
+    metrics_path = args.metrics or metrics_path_for(args, data_dir)
     cxis = held_out_scans(data_dir, args.ml_checkpoint)[: args.limit]
     logger.info("Evaluating %d held-out scans from %s", len(cxis), data_dir)
 
@@ -110,9 +133,9 @@ def main(argv: list[str] | None = None) -> None:
     np.savez(args.out_dir / "nll.npz", scans=[cxi.stem for cxi in cxis], **curves)
     save_figure(curves, args.out_dir / "nll.png")
     summary = summarize(curves["standard"], curves["ml"])
-    args.metrics.parent.mkdir(parents=True, exist_ok=True)
-    args.metrics.write_text(json.dumps(summary, indent=2) + "\n")
-    logger.info("Summary: %s", summary)
+    metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    metrics_path.write_text(json.dumps(summary, indent=2) + "\n")
+    logger.info("Summary: %s, written to %s", summary, metrics_path)
 
 
 if __name__ == "__main__":

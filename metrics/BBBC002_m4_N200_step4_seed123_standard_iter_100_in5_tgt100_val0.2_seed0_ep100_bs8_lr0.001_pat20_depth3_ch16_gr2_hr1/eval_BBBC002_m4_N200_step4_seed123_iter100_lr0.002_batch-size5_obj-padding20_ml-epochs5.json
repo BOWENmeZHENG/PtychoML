@@ -1,0 +1,7 @@
+{
+  "scans": 36,
+  "iterations": 100,
+  "final_nll_standard": -400686504.4266667,
+  "final_nll_ml": -400685817.8062222,
+  "scans_where_ml_is_lower": 15
+}

@@ -43,12 +43,12 @@ stages:
 
   train:
     # Hyperparameters are read from the `train` section of params.yaml by train.py itself, so they are not repeated here.
+    # It also writes the network and its metrics to the folders that `outs` and `metrics` name, which is why there is
+    # no --out or --metrics.
     # Run history (curves, figures) goes to MLflow (mlflow.db, mlruns/), which DVC does not track.
     cmd: >-
       python -m ptychoml.train.train
       data/recon/training/BBBC002_m${prepare.crops_per_image}_N${prepare.crop_size}_step${prepare.step}_seed${prepare.seed}_${recon.model}_iter_${recon.iterations}
-      --out models/tunet.pt
-      --metrics metrics/train.json
     deps:
       - src/ptychoml/train
       - src/ptychoml/cdtools_ext/tools.py
@@ -57,7 +57,11 @@ stages:
     params:
       - train
     outs:
-      - models/tunet.pt
+      # One folder per training setup, named after the data and every `train` setting, so networks trained with
+      # different settings sit side by side. train.py derives the same name for its default --out (train.model_name).
+      - models/BBBC002_m${prepare.crops_per_image}_N${prepare.crop_size}_step${prepare.step}_seed${prepare.seed}_${recon.model}_iter_${recon.iterations}_in${train.input_iter}_tgt${train.target_iter}_val${train.val_fraction}_seed${train.seed}_ep${train.epochs}_bs${train.batch_size}_lr${train.lr}_pat${train.patience}_depth${train.depth}_ch${train.base_channels}_gr${train.growth_rate}_hr${train.hidden_rate}/tunet.pt
     metrics:
-      - metrics/train.json:
-          cache: false  # small, so keep it in git and compare runs with `dvc metrics diff`
+      # Named like the network's folder, train.py derives the same path. Small, so kept in git; compare setups with
+      # `dvc metrics show`.
+      - metrics/BBBC002_m${prepare.crops_per_image}_N${prepare.crop_size}_step${prepare.step}_seed${prepare.seed}_${recon.model}_iter_${recon.iterations}_in${train.input_iter}_tgt${train.target_iter}_val${train.val_fraction}_seed${train.seed}_ep${train.epochs}_bs${train.batch_size}_lr${train.lr}_pat${train.patience}_depth${train.depth}_ch${train.base_channels}_gr${train.growth_rate}_hr${train.hidden_rate}/train.json:
+          cache: false
