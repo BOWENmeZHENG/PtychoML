@@ -6,8 +6,9 @@ section of ``params.yaml``, which DVC tracks, and every one can be overridden on
 
 Each run logs the parameters, the loss and PSNR of every epoch, the same numbers for the identity baseline (the input
 used as the prediction, which the network has to beat), a figure of validation examples and the checkpoint. The
-checkpoint is also written to ``--out`` and the final numbers to ``--metrics``. Browse the runs with
-``mlflow ui --backend-store-uri sqlite:///mlflow.db``.
+checkpoint is also written to ``--out`` and the final numbers to ``--metrics``. ``--out`` defaults to
+``models/<data and settings>/tunet.pt``, so networks trained with different settings are kept apart. Browse the runs
+with ``mlflow ui --backend-store-uri sqlite:///mlflow.db``.
 """
 
 import argparse
@@ -33,7 +34,8 @@ logger = logging.getLogger(__name__)
 ROOT_DIR = Path(__file__).parents[3]
 PARAMS_PATH = ROOT_DIR / "params.yaml"
 DVC_LOCK_PATH = ROOT_DIR / "dvc.lock"
-OUT_PATH = ROOT_DIR / "models/tunet.pt"
+MODELS_DIR = ROOT_DIR / "models"
+CHECKPOINT_NAME = "tunet.pt"
 METRICS_PATH = ROOT_DIR / "metrics/train.json"
 TRACKING_URI = "sqlite:///mlflow.db"  # relative to the working directory; MLFLOW_TRACKING_URI overrides it
 EXPERIMENT = "ptychoml"
@@ -54,6 +56,37 @@ PARAMS = {
     "growth_rate": (int, "Channel growth factor per U-Net level"),
     "hidden_rate": (int, "Channels between the two convolutions of a level, relative to the level's channels"),
 }
+
+
+# Short names of the settings in a model's folder name, in order. Every one changes the weights.
+NAME_KEYS = {
+    "input_iter": "in",
+    "target_iter": "tgt",
+    "val_fraction": "val",
+    "seed": "seed",
+    "epochs": "ep",
+    "batch_size": "bs",
+    "lr": "lr",
+    "patience": "pat",
+    "depth": "depth",
+    "base_channels": "ch",
+    "growth_rate": "gr",
+    "hidden_rate": "hr",
+}
+
+
+def model_name(recon_dir: Path, params: dict) -> str:
+    """Folder name for the network trained on ``recon_dir`` with ``params``: the data, then every setting.
+
+    The ``train`` stage of dvc.yaml spells out the same name for its output, so keep the two in step.
+    """
+    settings = "_".join(f"{short}{params[key]}" for key, short in NAME_KEYS.items())
+    return f"{Path(recon_dir).name}_{settings}"
+
+
+def checkpoint_path(recon_dir: Path, params: dict, models_dir: Path = MODELS_DIR) -> Path:
+    """Where the network trained on ``recon_dir`` with ``params`` is saved: ``models/<model_name>/tunet.pt``."""
+    return models_dir / model_name(recon_dir, params) / CHECKPOINT_NAME
 
 
 def load_params(path: Path = PARAMS_PATH) -> dict:
@@ -138,7 +171,7 @@ def dvc_hash(path: Path) -> str | None:
 def train(
     recon_dir: Path,
     params: dict,
-    out: Path = OUT_PATH,
+    out: Path | None = None,
     metrics_path: Path = METRICS_PATH,
     device: str | None = None,
     tracking_uri: str | None = None,
@@ -150,7 +183,8 @@ def train(
     Args:
         recon_dir: Output folder of ``ptychoml.recon.batch``.
         params: Values for every key of ``PARAMS``.
-        out: Where to write the checkpoint of the best epoch (see ``ptychoml.cdtools_ext.tools.save_checkpoint``).
+        out: Where to write the checkpoint of the best epoch (see ``ptychoml.cdtools_ext.tools.save_checkpoint``;
+            default: ``checkpoint_path(recon_dir, params)``, a folder named after the data and the settings).
         metrics_path: Where to write the final numbers as JSON.
         device: Torch device, e.g. 'cuda' or 'mps' (default: CPU).
         tracking_uri: MLflow tracking URI (default: ``MLFLOW_TRACKING_URI`` if set, else a local SQLite file).
@@ -160,6 +194,7 @@ def train(
     Returns:
         The final numbers that are written to ``metrics_path``.
     """
+    out = out or checkpoint_path(recon_dir, params)
     device = torch.device(device or "cpu")
     torch.manual_seed(params["seed"])
     data = load_training_data(
@@ -188,7 +223,7 @@ def train(
 
     mlflow.set_tracking_uri(tracking_uri or os.environ.get("MLFLOW_TRACKING_URI") or TRACKING_URI)
     mlflow.set_experiment(experiment)
-    with mlflow.start_run():
+    with mlflow.start_run(run_name=model_name(recon_dir, params)):
         mlflow.log_params(
             {
                 **params,
@@ -238,6 +273,7 @@ def train(
         out.parent.mkdir(parents=True, exist_ok=True)
         save_checkpoint(out, model, data.scale, val_scans=data.val_scans)
         mlflow.log_artifact(str(out))
+        mlflow.set_tag("checkpoint", str(out))
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     metrics_path.write_text(json.dumps(results, indent=2) + "\n")
     return results
@@ -255,7 +291,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             default=defaults[name],
             help=f"{help_} (default: %(default)s)",
         )
-    parser.add_argument("--out", type=Path, default=OUT_PATH, help="Checkpoint file (default: %(default)s)")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help=f"Checkpoint file (default: {MODELS_DIR.name}/<data and settings>/{CHECKPOINT_NAME})",
+    )
     parser.add_argument("--metrics", type=Path, default=METRICS_PATH, help="Final metrics JSON (default: %(default)s)")
     parser.add_argument("--device", default=None, help="Torch device, e.g. 'cuda' or 'mps' (default: CPU)")
     parser.add_argument("--tracking-uri", default=None, help=f"MLflow tracking URI (default: {TRACKING_URI})")
