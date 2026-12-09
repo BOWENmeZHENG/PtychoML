@@ -41,7 +41,7 @@ A new scan is reconstructed as usual for 5 iterations, the trained U-Net updates
 
 Here *I<sub>k</sub>* and *I<sub>k</sub>*<sup>exp</sup> are the predicted and measured diffraction intensities. Lower is better, and no ground-truth object is needed.
 
-The figure compares the two on `sim_00128` and `sim_00171`, simulated scans from the validation set, which the network did not train on. After the U-Net step, the NLL of the ML-augmented run drops faster than that of the standard run, and the two are about level from iteration 20 on.
+The figure compares the two on `sim_00128` and `sim_00171`, simulated validation scans that the network did not train on. After the U-Net step, the NLL of the ML-augmented run drops much faster. On both scans, it matches the standard run's iteration-10 NLL by iteration 7 and its iteration-20 NLL by iteration 13. This reaches the same NLL 1.4 to 1.6 times faster in wall-clock time (Apple M4 Pro CPU, training not included). The advantage is in the early iterations: from about iteration 20 on, the two runs are close.
 
 ![Standard and ML-augmented reconstructions of two scans next to the ground truth, in amplitude and phase, each scan next to its Poisson NLL curves](docs/images/inference.png)
 
@@ -87,6 +87,17 @@ uv run python -m ptychoml.recon.single \
 
 It saves the cdtools `.h5` (with the Poisson NLL of every iteration as `nll_history`), amplitude and phase PNGs, and a summary figure with the loss and NLL curves under `data/recon/single_recon/`.
 
+## Evaluate a network
+
+`ptychoml.evaluation.evaluate` reconstructs every validation scan with and without the network:
+
+```bash
+uv run python -m ptychoml.evaluation.evaluate BBBC002_m4_N200_step4_seed123 \
+    --ml-checkpoint models/<model folder>/tunet.pt
+```
+
+The dataset must be the one the network was trained on. The NLL curves and their plot go to `data/eval/` (change with `--out-dir`), and a summary goes to `metrics/<model folder>/`.
+
 ## Engineering
 
 - **Reproducibility:** DVC records which code, settings and data produced each output, including the trained model.
@@ -101,6 +112,8 @@ src/ptychoml/
   recon/         # single and batch reconstruction
   train/         # training pairs, training loop and tracking
   cdtools_ext/   # U-Net wrapper and cdtools model extensions
+  evaluation/    # Poisson NLL metric and standard vs. ML comparison
+scripts/         # per-scan comparisons and the README inference figure
 tests/           # unit tests
 docs/            # figures and project status
 ```
