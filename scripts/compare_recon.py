@@ -59,7 +59,8 @@ def output_name(scan: str, dataset: str | None, ml_dir: Path) -> str:
     return f"{prefix}_compare_{re.sub(r'ml-checkpoint-.*-([0-9a-f]{6})$', r'ckpt-\1', settings[1])}.png"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    """Make the comparison figure; argv defaults to ``sys.argv[1:]`` when ``None``."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("standard_dir", type=Path, help="Run folder of the standard reconstruction")
     parser.add_argument("ml_dir", type=Path, help="Run folder of the ML reconstruction")
@@ -71,7 +72,7 @@ def main() -> None:
         help="Figure file; a bare file name goes in the single_recon folder (default: named after the scan, dataset "
         "and ML settings)",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     runs, crops, scans = {}, {}, set()  # runs: model -> {iteration: h5 path}
     for model, run_dir in zip(MODELS, (args.standard_dir, args.ml_dir), strict=True):
